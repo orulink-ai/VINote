@@ -218,7 +218,7 @@ class VILabCloudService:
             headers["Authorization"] = "Bearer " + content_bearer(user_id)
         elif settings.cloud_auth_url:
             from app.services.cloud_account_service import CloudAccountService
-            headers["Authorization"] = "Bearer " + CloudAccountService().access_token(user_id)
+            headers["Authorization"] = "Bearer " + CloudAccountService().vilab_token(user_id)
         elif settings.vilab_api_key:
             headers["Authorization"] = "Bearer " + settings.vilab_api_key
         return headers

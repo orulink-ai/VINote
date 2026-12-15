@@ -36,7 +36,7 @@ class MeetingVersionConfirmation(BaseModel):
     model_name: str | None = Field(default=None, min_length=1, max_length=200)
     selection_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     connection_id: str | None = Field(default=None, min_length=1, max_length=200)
-    content_depth: Literal["brief", "concise", "detailed"] = "concise"
+    content_depth: Literal["brief", "concise", "detailed", "actions"] = "concise"
     presentation: Literal["text", "illustrated", "html", "comic", "infographic"] = "text"
     asr_model: str | None = Field(default=None, min_length=1, max_length=200)
     fresh_context_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")

@@ -101,33 +101,43 @@ export function StorageSettings() {
     <PageHeading title="存储" description="管理当前设备的内容、原文件与回收站。" />
     {error && <ErrorState error={error} onRetry={reload} busy={busy} retryLabel="重新读取" />}
     {!ready && !error && <LoadingState label="正在读取保存内容…" />}
-    <section className="grid gap-3 border-b pb-5" aria-label="保存内容">
-      <h2 className="font-medium">正文与版本</h2>
-      <p className="text-sm text-muted-foreground">以下统计仅包含此设备工作区已缓存的内容；笔记列表中的其他内容不计入。</p>
-      {ready && <dl className="grid grid-cols-2 gap-3 text-sm">
-        <dt>已缓存内容</dt><dd>{items.filter(note => !note.deleted).length} 份</dd>
-        <dt>已读取历史版本</dt><dd>{Object.values(details).reduce((sum, note) => sum + note.versions.length, 0)} 份</dd>
-      </dl>}
-      <Button variant="outline" className="w-fit" asChild><Link to="/notes">查看笔记</Link></Button>
-    </section>
-    <section className="grid gap-3 border-b pb-5" aria-label="原文件">
-      <h2 className="font-medium">原文件</h2>
-      <p className="text-sm text-muted-foreground">录制和导入的原文件在会议或笔记中管理。移除正文不会删除原文件或已发布的飞书文档。</p>
-      {localError && <ErrorState error={localError} onRetry={reload} retryLabel="重新读取" />}
-      <p className="text-sm text-muted-foreground">{recordingsReady ? `${recordings.length} 条录制记录` : localError ? '录制记录数量暂不可用' : '正在读取录制记录…'}</p>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to={'/meetings/files?' + new URLSearchParams({ returnTo })} state={{ returnTo }}>会议原文件</Link></Button><Button variant="outline" asChild><Link to={'/notes/files?' + new URLSearchParams({ returnTo })} state={{ returnTo }}>笔记原文件</Link></Button></div>
-    </section>
-    <section className="grid gap-3" aria-label="内容回收站">
-      <h2 id="trash" ref={heading} tabIndex={-1} className="scroll-mt-6 font-medium">内容回收站</h2>
-      <p className="text-sm text-muted-foreground">恢复正文及其已保存版本，原文件不受影响。</p>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <section className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm" aria-label="保存内容">
+        <div className="grid gap-2">
+          <h2 className="text-base font-semibold">正文与版本</h2>
+          <p className="text-xs leading-5 text-muted-foreground">以下统计仅包含此设备工作区已缓存的内容；笔记列表中的其他内容不计入。</p>
+          {ready && <dl className="mt-2 grid grid-cols-2 gap-3 rounded-lg bg-muted/35 p-3 text-sm">
+            <div><dt className="text-xs text-muted-foreground">已缓存内容</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{items.filter(note => !note.deleted).length} 份</dd></div>
+            <div><dt className="text-xs text-muted-foreground">已读取历史版本</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{Object.values(details).reduce((sum, note) => sum + note.versions.length, 0)} 份</dd></div>
+          </dl>}
+        </div>
+        <Button variant="outline" size="sm" className="w-fit" asChild><Link to="/notes">查看笔记</Link></Button>
+      </section>
+      <section className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm" aria-label="原文件">
+        <div className="grid gap-2">
+          <h2 className="text-base font-semibold">原文件</h2>
+          <p className="text-xs leading-5 text-muted-foreground">录制和导入的原文件在会议或笔记中管理。移除正文不会删除原文件或已发布的飞书文档。</p>
+          {localError && <ErrorState error={localError} onRetry={reload} retryLabel="重新读取" />}
+          <p className="mt-1 rounded-lg bg-muted/35 px-3 py-2.5 text-sm font-medium tabular-nums text-foreground">{recordingsReady ? `${recordings.length} 条录制记录` : localError ? '录制记录数量暂不可用' : '正在读取录制记录…'}</p>
+        </div>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" asChild><Link to={'/meetings/files?' + new URLSearchParams({ returnTo })} state={{ returnTo }}>会议原文件</Link></Button><Button variant="outline" size="sm" asChild><Link to={'/notes/files?' + new URLSearchParams({ returnTo })} state={{ returnTo }}>笔记原文件</Link></Button></div>
+      </section>
+    </div>
+    <section className="grid gap-3 rounded-xl border bg-card p-5 shadow-sm" aria-label="内容回收站">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="trash" ref={heading} tabIndex={-1} className="scroll-mt-6 text-base font-semibold">内容回收站</h2>
+          <p className="mt-1 text-xs text-muted-foreground">恢复正文及其已保存版本，原文件不受影响。</p>
+        </div>
+        {ready && deleted.length > 0 && <Button variant="outline" size="sm" className="w-fit" disabled={!canPurge}
+          onClick={event => selectTrash(deleted, event.currentTarget)}>清空回收站</Button>}
+      </div>
       {restoreError && <p role="alert" className="text-sm text-destructive">{restoreError}</p>}
       {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
-      {ready && deleted.length > 0 && <Button variant="outline" className="w-fit" disabled={!canPurge}
-        onClick={event => selectTrash(deleted, event.currentTarget)}>清空回收站</Button>}
-      {ready && deleted.map(note => <div key={note.key} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-        <span className="min-w-0 flex-1 basis-40 break-words text-sm">{note.title}</span>
+      {ready && deleted.map(note => <div key={note.key} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background px-3.5 py-2.5">
+        <span className="min-w-0 flex-1 basis-40 break-words text-sm font-medium">{note.title}</span>
         <div className="flex shrink-0 gap-2">
-        <Button variant="outline" disabled={busy || !!restoring || purging} onClick={async () => {
+        <Button variant="outline" size="sm" disabled={busy || !!restoring || purging} onClick={async () => {
           if (!owner) return;
           const expectedOwner = owner;
           const generation = view.current.generation;
@@ -141,11 +151,11 @@ export function StorageSettings() {
             if (current()) setRestoreError(cause instanceof Error ? cause.message : '恢复失败，请重试。');
           } finally { if (current()) setRestoring(null); }
         }}>{restoring === note.key ? '恢复中…' : '恢复内容'}</Button>
-        <Button variant="destructive" disabled={!canPurge} aria-label={`永久删除${note.title}`}
+        <Button variant="destructive" size="sm" disabled={!canPurge} aria-label={`永久删除${note.title}`}
           onClick={event => selectTrash([note], event.currentTarget)}>永久删除</Button>
         </div>
       </div>)}
-      {ready && !deleted.length && <p className="text-sm text-muted-foreground">此设备工作区缓存中没有回收站内容。</p>}
+      {ready && !deleted.length && <p className="rounded-lg bg-muted/30 px-3.5 py-4 text-center text-xs text-muted-foreground">此设备工作区缓存中没有回收站内容。</p>}
     </section>
     <AlertDialog open={!!selection} onOpenChange={open => { if (!open && !purging) setSelection(null); }}>
       <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto break-words" onCloseAutoFocus={event => {

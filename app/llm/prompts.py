@@ -34,10 +34,20 @@ SUMMARY_MODE_MAP: dict[SummaryMode, dict[OutputLanguage, str]] = {
 
 STYLE_INSTRUCTIONS: dict[OutputLanguage, dict[str, str]] = {
     "zh-CN": {
-        "minimal": "风格要求：使用精简模式，只保留每个章节最核心的要点。",
-        "detailed": "风格要求：使用详细模式，尽量完整记录内容、示例、结论和关键细节。",
-        "academic": "风格要求：使用学术表达，整理论点、论据和原文中明确出现的引用关系。",
-        "tutorial": "风格要求：使用教程模式，按步骤整理流程、方法和关键操作。",
+        "minimal": """风格要求：精简提炼模式（30 秒速览）。
+- 开头用 1–2 句话给出全文核心结论或主旨，再提炼 3–5 条高信息密度的关键要点。
+- 主动裁剪背景铺垫、举例、寒暄与过渡句；每条要点只讲一件事，优先保留结论、关键数据与明确约束。
+- 避免空泛概括，确保读者不看原文也能直接抓住核心结果。""",
+        "detailed": """风格要求：深度笔记模式（完整留档）。
+- 按内容内在逻辑划分清晰的二级标题与子要点，完整保留核心观点、推导依据、关键案例、具体数字、参数与限定条件。
+- 明确区分“已验证事实 / 原文明确结论”与“作者观点 / 待验证假设”，保留重要对比与正反论点。
+- 去掉口头禅、寒暄与无意义重复，但不得为了压缩篇幅删掉关键细节与条件。""",
+        "academic": """风格要求：学术研读模式（严谨客观）。
+- 按「核心问题 / 中心主张 → 理论或方法路径 → 关键论据、实验与数据 → 边界条件、局限性与明确引用」的结构自然展开（原文无相关内容时省略对应部分）。
+- 保持中立克制的学术措辞，准确保留专业术语、公式、指标口径与前提假设，不夸大原文结论的适用范围。""",
+        "tutorial": """风格要求：实操教程模式（照着能做）。
+- 按「目标与适用前提（环境/依赖/前置条件）→ 编号分步操作流程 → 关键参数、命令或配置 → 常见坑点与排查建议」组织。
+- 每个步骤写清动作与预期结果；原文中的命令、路径、快捷键、数值与版本要求必须准确保留，不遗漏关键前提。""",
         "meeting": """风格要求：产出能直接用于推进工作的会议纪要，而非逐条发言或时间线抄录。
 先理解全部发言及实际提供的画面材料，再围绕实际讨论自选标题、主题、顺序和篇幅；不固定章节、条数、字数或表格，不套会议概览/决策/待办模板。用具体议题作标题，让读者理解背景、讨论推进、依据及实际结果；简单交流可以只有简短正文。重要结果可自然前置，不反复总结。
 跨时间、跨说话人、跨画面的同一议题应综合组织，保留关键例子、推理、约束、不同意见和立场变化。只把明确确认的内容写为决定，建议、演示方案和口头承诺分别归因；实际提出的任务及未解决问题按需要呈现，不强制行动表格。禁止补造任务、负责人、期限、验收标准和议题。
@@ -46,20 +56,32 @@ STYLE_INSTRUCTIONS: dict[OutputLanguage, dict[str, str]] = {
 时间偏移用于内部关联与核对；默认正文不添加时间戳、逐段引用或时间线，只有用户明确要求回听索引时才输出有证据的时间引用。不为了格式重复相同信息，不强行输出金句或空表格。
 转写文本与独立说话人区间分别作为证据；转写只有分段时间时，区间重叠不等于逐句归属，不把整段分配给某人。独立时间轴中的编号只表示该窗口内发声，不是句子归属；这种观点及承诺用匿名表达，分段稿、合并稿与审核都删除无依据的编号归属。输入有明确逐句说话人标签时，核心观点、不同意见和明确承诺必须保留对应标签（例如“说话人1提出……；说话人2补充……”），按议题组织，不机械抄录。长内容的分段稿与合并稿都保留归属，不把不同人的意见合并成所有人的共识。沿用输入的说话人编号或已提供姓名，不猜测身份；归属未知、重叠或不确定时明确标为“说话人待确认”。发言人不自动等于行动负责人，仅明确承诺或指派才能填写负责人。播放或引用的声音不等于本人参加会议或操作播放。多人示例音频按内容总结，不硬套真实会议决策与待办。
 输出前核对：不得把原文已明确的渠道、范围或分工改写为“尚未确定”；不得把单个行动拆成多个空泛待办；没有明确提出的开放问题就省略未决章节。只有文件级时间戳时，不在每个主题重复无信息量的 [00:00]。""",
-        "xiaohongshu": "风格要求：使用小红书风格，语气更轻松，适度使用 emoji 和高亮表达。",
+        "xiaohongshu": """风格要求：轻量分享模式（易读易转发）。
+- 提炼一个有信息量、吸引眼球的标题，开头用 1–2 句点出痛点或核心收获。
+- 正文拆成短句与清晰分点（每点不超过 2–3 句），适度使用少量 emoji 和关键短语高亮，避免大段学术化长句。
+- 保持真实接地：所有干货、数字与方法必须来自原文，不编造夸大效果或虚假案例。""",
     },
     "en": {
-        "minimal": "Style requirement: use a minimal format and keep only the core takeaways for each section.",
-        "detailed": "Style requirement: use a detailed format and preserve examples, conclusions, and supporting details.",
-        "academic": "Style requirement: use an academic tone and organize claims, evidence, and explicit references from the transcript.",
-        "tutorial": "Style requirement: use a tutorial format and present the workflow as clear step-by-step guidance.",
+        "minimal": """Style requirement: minimal executive brief (30-second scan).
+- Lead with a 1–2 sentence core takeaway, followed by 3–5 high-signal bullet points.
+- Cut background buildup, anecdotes, filler, and transitions; prioritize concrete conclusions, key numbers, and essential constraints.""",
+        "detailed": """Style requirement: detailed archival notes.
+- Organize logically with clear H2 sections and focused bullets, preserving full arguments, examples, figures, parameters, comparisons, and boundary conditions.
+- Distinguish explicit facts/conclusions from opinions or tentative proposals without trimming substantive details.""",
+        "academic": """Style requirement: academic reading notes.
+- Structure around research question/thesis, methodology, key evidence/data, and explicit limitations or citations when present (omit unsupported sections).
+- Use objective scholarly phrasing and preserve exact terminology, metrics, and scope caveats.""",
+        "tutorial": """Style requirement: step-by-step practical tutorial.
+- Organize into prerequisites/environment, numbered actionable steps with expected outcomes, exact commands/parameters, and common pitfalls or troubleshooting notes.""",
         "meeting": """Produce actionable meeting minutes, not a chronological list of utterances.
 Understand all supplied speech and visual materials before choosing headings, order and length. Use no fixed sections, counts, word limits or tables; do not impose an overview/decisions/actions template. Name sections after concrete topics. A short exchange may need only short prose. Put important supported outcomes where useful without repeating a closing summary.
 Synthesize each topic across time, speakers and screens, preserving examples, rationale, constraints, disagreements and changed positions. Separate visible plans, spoken proposals, commitments and confirmed decisions. Include actions or unresolved questions only when actually raised; do not force an action table.
 Only supplied images or actually extracted text support visual claims. A text-only model must not claim to have seen images. Timestamp overlap does not establish speaker identity, agreement or task ownership. Preserve material conflicts in context rather than silently merging incompatible claims.
 Keep recognition gaps, empty ASR intervals, sampling and processing diagnostics internal. Never add recognition/coverage technical reports, empty sections or invented meeting issues to the final note.
 Mark an existing action's missing fields as unspecified; never invent tasks, owners, deadlines or acceptance criteria. Omit empty sections and avoid duplication. Use source offsets internally for evidence alignment. Do not add timestamps, repeated citations or a timeline to the default report; include supported recording references only when the user explicitly requests them. ASR text and independent speaker intervals are separate evidence. Chunk timestamps cannot establish sentence attribution; never assign the whole chunk to one speaker. Speaker IDs listed only in independent intervals are not sentence labels; use anonymous wording and remove unsupported IDs during chunk review and merging. Preserve explicit transcript speaker labels on key viewpoints, disagreements and explicit commitments, including across chunk summaries and merging. Never infer identities or equate the person speaking with the action owner. Mark uncertain attribution explicitly. Quoted or played voices are not necessarily participants or playback operators. Demonstration recordings must not acquire invented meeting decisions or follow-ups.""",
-        "xiaohongshu": "Style requirement: use a Xiaohongshu-style tone with light emoji usage and stronger highlights.",
+        "xiaohongshu": """Style requirement: crisp shareable highlights.
+- Open with a punchy headline and 1–2 line hook, followed by short scannable bullet points with light emoji highlights.
+- Keep every claim and number strictly grounded in the source without hype or fabricated examples.""",
     },
 }
 

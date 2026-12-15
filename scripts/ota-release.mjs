@@ -1,11 +1,27 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { join, basename } from 'node:path'
+import { DEFAULT_TOS_PREFIX, publicTosUrl } from './tos-ota.mjs'
 
 export const PUBLIC_REPOSITORY = 'vilab-orulink/Vinote-public'
 export const RELEASE_REPOSITORIES = ['orulink-ai/VINote', PUBLIC_REPOSITORY]
 export const UPDATE_ENDPOINT = `https://github.com/${PUBLIC_REPOSITORY}/releases/latest/download/latest.json`
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
+
+export function resolveDesktopUpdaterEndpoints(env = {}, baseUpdater = {}) {
+  const endpoints = [UPDATE_ENDPOINT]
+  const tosBase = env.ORULINK_OTA_TOS_PUBLIC_BASE_URL?.trim()
+  const tosPrefix = env.ORULINK_OTA_TOS_PREFIX?.trim() || DEFAULT_TOS_PREFIX
+  if (tosBase) {
+    endpoints.push(publicTosUrl(tosBase, tosPrefix, 'desktop/latest.json'))
+  }
+  for (const existing of baseUpdater.endpoints || []) {
+    if (typeof existing === 'string' && existing.startsWith('https://') && !endpoints.includes(existing)) {
+      endpoints.push(existing)
+    }
+  }
+  return endpoints
+}
 
 export function updaterBuildConfig(channel, env, baseUpdater = {}, { deferredSigning = false } = {}) {
   if (channel === 'test') return { bundle: { createUpdaterArtifacts: false }, plugins: { updater: { ...baseUpdater, endpoints: [] } } }
@@ -13,7 +29,7 @@ export function updaterBuildConfig(channel, env, baseUpdater = {}, { deferredSig
   if (!deferredSigning && !env.TAURI_SIGNING_PRIVATE_KEY?.trim()) throw new Error('Release requires TAURI_SIGNING_PRIVATE_KEY')
   const pubkey = env.VINOTE_UPDATER_PUBLIC_KEY?.trim() || baseUpdater.pubkey
   if (!pubkey) throw new Error('Release requires VINOTE_UPDATER_PUBLIC_KEY or configured updater pubkey')
-  return { bundle: { createUpdaterArtifacts: !deferredSigning }, plugins: { updater: { ...baseUpdater, pubkey, endpoints: [UPDATE_ENDPOINT] } } }
+  return { bundle: { createUpdaterArtifacts: !deferredSigning }, plugins: { updater: { ...baseUpdater, pubkey, endpoints: resolveDesktopUpdaterEndpoints(env, baseUpdater) } } }
 }
 
 // Tauri wraps the standard minisign text in base64. Verify both the artifact

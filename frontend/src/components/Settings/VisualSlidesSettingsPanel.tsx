@@ -232,24 +232,27 @@ function VisualSlidesPreferences({ owner, origin }: { owner?: string; origin: st
         : ''
 
   return (
-    <section className="min-w-0">
-      <h3 className="text-base font-medium">{zh ? '视觉幻灯片' : 'Visual slides'}</h3>
-      <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-        {zh
-          ? '会议纪要生成完成后，在后台按章节自动生成 16:9 HTML/SVG 图解并插入正文，不影响文字纪要阅读。'
-          : 'After meeting minutes complete, asynchronously generate 16:9 HTML/SVG visual slides and insert them under matching headings without blocking text reading.'}
-      </p>
-      <div className="mt-4 flex items-center justify-between gap-4 border-y py-4">
-        <label htmlFor={switchId} className="text-sm font-medium">
-          {zh ? '会议纪要自动生成视觉幻灯片' : 'Auto-generate visual slides for meeting minutes'}
-        </label>
+    <section className="min-w-0 rounded-xl border bg-card p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold">{zh ? '图文会议纪要（视觉幻灯片）' : 'Visual slides'}</h3>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {zh
+              ? '会议纪要完成后自动生成 16:9 图解卡片并插入正文，不影响文字阅读。'
+              : 'Automatically generate 16:9 visual slides after meeting minutes complete without blocking text reading.'}
+          </p>
+        </div>
         <Switch
           id={switchId}
+          aria-label={zh ? '会议纪要自动生成视觉幻灯片' : 'Auto-generate visual slides for meeting minutes'}
           checked={autoGenerate}
           disabled={!owner || loading || saving || !serverEnabled || Boolean(loadError)}
           onCheckedChange={(checked) => void handleToggle(checked)}
         />
       </div>
+      <label htmlFor={switchId} className="sr-only">
+        {zh ? '会议纪要自动生成视觉幻灯片' : 'Auto-generate visual slides for meeting minutes'}
+      </label>
       {!serverEnabled && !loadError && (
         <p className="mt-3 text-sm text-muted-foreground">
           {zh

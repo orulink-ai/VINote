@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import logging
+import platform
 import threading
 import time
 
@@ -153,6 +154,11 @@ class CloudAccountService:
         cipher = _cipher()
         if not identity.get("email_confirmed_at") or identity.get("is_anonymous"):
             raise HTTPException(403, "请先验证邮箱")
+        session_payload = self._session(session)
+        device_session = self._exchange_device_session(session_payload["access_token"])
+        if device_session:
+            session_payload["device_session_token"] = device_session["token"]
+            session_payload["device_session_id"] = device_session["sessionId"]
         with _lock(user_id), session_scope() as db:
             from app.db_models import UserDB
             user = db.get(UserDB, user_id)
@@ -170,8 +176,36 @@ class CloudAccountService:
                 row = CloudAccountDB(user_id=user_id)
                 db.add(row)
             row.issuer, row.subject, row.email = settings.cloud_auth_url, identity["id"], identity["email"]
-            row.session_encrypted = cipher.encrypt(json.dumps(self._session(session)).encode()).decode()
+            row.session_encrypted = cipher.encrypt(json.dumps(session_payload).encode()).decode()
         return self.status(user_id)
+
+    @staticmethod
+    def _device_name():
+        host = platform.node() or platform.system() or "Desktop"
+        return f"VINote Desktop ({host})"[:120]
+
+    @classmethod
+    def _exchange_device_session(cls, supabase_access_token):
+        server_url = (settings.vilab_server_url or "").rstrip("/")
+        if not server_url or not supabase_access_token:
+            return None
+        try:
+            resp = httpx.post(
+                f"{server_url}/v1/auth/device-sessions",
+                headers={"Authorization": f"Bearer {supabase_access_token}"},
+                json={"deviceName": cls._device_name()},
+                timeout=10,
+                follow_redirects=False,
+                trust_env=False,
+            )
+            if resp.is_success:
+                data = resp.json()
+                token = data.get("token")
+                if isinstance(token, str) and token.startswith("vds_"):
+                    return {"token": token, "sessionId": data.get("sessionId") or ""}
+        except (httpx.HTTPError, ValueError):
+            logging.getLogger(__name__).warning("Device session exchange skipped; falling back to access token")
+        return None
 
     @staticmethod
     def _session(data):
@@ -186,23 +220,110 @@ class CloudAccountService:
             cipher = _cipher()
             session = json.loads(cipher.decrypt(row.session_encrypted.encode()))
             if session["expires_at"] <= time.time() + 60:
-                session = self._session(_request("token?grant_type=refresh_token",
-                                                {"refresh_token": session["refresh_token"]}))
+                refreshed = self._session(_request("token?grant_type=refresh_token",
+                                                   {"refresh_token": session["refresh_token"]}))
+                if session.get("device_session_token"):
+                    refreshed["device_session_token"] = session["device_session_token"]
+                    refreshed["device_session_id"] = session.get("device_session_id", "")
+                session = refreshed
                 row.session_encrypted = cipher.encrypt(json.dumps(session).encode()).decode()
             return session["access_token"]
 
+    def vilab_token(self, user_id):
+        """Prefer long-lived VILab device session token (vds_) to decouple runtime calls from Supabase."""
+        if CloudAccountService.access_token is not _ORIGINAL_ACCESS_TOKEN:
+            return self.access_token(user_id)
+        with _lock(user_id), session_scope() as db:
+            row = db.scalar(select(CloudAccountDB).where(CloudAccountDB.user_id == user_id).with_for_update())
+            if not row or row.issuer != settings.cloud_auth_url:
+                raise HTTPException(401, "当前会话没有云端凭证，请退出后重新登录")
+            cipher = _cipher()
+            session = json.loads(cipher.decrypt(row.session_encrypted.encode()))
+            existing_vds = session.get("device_session_token")
+            if isinstance(existing_vds, str) and existing_vds.startswith("vds_"):
+                return existing_vds
+            if session["expires_at"] <= time.time() + 60:
+                session = self._session(_request("token?grant_type=refresh_token",
+                                                 {"refresh_token": session["refresh_token"]}))
+                row.session_encrypted = cipher.encrypt(json.dumps(session).encode()).decode()
+            exchanged = self._exchange_device_session(session["access_token"])
+            if exchanged:
+                session["device_session_token"] = exchanged["token"]
+                session["device_session_id"] = exchanged["sessionId"]
+                row.session_encrypted = cipher.encrypt(json.dumps(session).encode()).decode()
+                return exchanged["token"]
+            return session["access_token"]
+
+    def list_device_sessions(self, user_id):
+        server_url = (settings.vilab_server_url or "").rstrip("/")
+        if not server_url:
+            return []
+        token = self.vilab_token(user_id)
+        if not token.startswith("vds_"):
+            return []
+        try:
+            resp = httpx.get(
+                f"{server_url}/v1/auth/device-sessions",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=10,
+                follow_redirects=False,
+                trust_env=False,
+            )
+            if resp.is_success:
+                return resp.json().get("sessions") or []
+        except (httpx.HTTPError, ValueError):
+            pass
+        return []
+
+    def revoke_device_session(self, user_id, session_id):
+        server_url = (settings.vilab_server_url or "").rstrip("/")
+        if not server_url:
+            return False
+        token = self.vilab_token(user_id)
+        if not token.startswith("vds_"):
+            return False
+        try:
+            resp = httpx.delete(
+                f"{server_url}/v1/auth/device-sessions/{session_id}",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=10,
+                follow_redirects=False,
+                trust_env=False,
+            )
+            return resp.is_success
+        except httpx.HTTPError:
+            return False
+
     def disconnect(self, user_id):
         token = None
+        device_token = None
         with _lock(user_id), session_scope() as db:
             row = db.get(CloudAccountDB, user_id)
             if row:
                 if row.issuer == settings.cloud_auth_url:
-                    token = json.loads(_cipher().decrypt(row.session_encrypted.encode())).get("access_token")
+                    stored = json.loads(_cipher().decrypt(row.session_encrypted.encode()))
+                    token = stored.get("access_token")
+                    device_token = stored.get("device_session_token")
                 db.delete(row)
         revoked = True
+        server_url = (settings.vilab_server_url or "").rstrip("/")
+        if device_token and server_url:
+            try:
+                httpx.delete(
+                    f"{server_url}/v1/auth/device-session",
+                    headers={"Authorization": f"Bearer {device_token}"},
+                    timeout=10,
+                    follow_redirects=False,
+                    trust_env=False,
+                )
+            except httpx.HTTPError:
+                pass
         if token:
             try:
                 _request("logout?scope=local", {}, token)
             except HTTPException:
                 revoked = False
         return {"authenticated": False, "remote_revoked": revoked}
+
+
+_ORIGINAL_ACCESS_TOKEN = CloudAccountService.access_token

@@ -64,46 +64,35 @@ export function ModelSourcePanel({ compact = false }: { compact?: boolean }) {
       !models.some(model => model.id === selected && model.modelType === kind && modelEligible(model)))
   const meetingBlockedSpeech = Boolean(selectedAsr && speechChoice && speechReadiness && !speechReadiness.ready)
 
-  return <div className="grid min-w-0 gap-6">
-    <section className="min-w-0 border-b">
-      <header className="flex flex-col gap-4 py-4 sm:flex-row sm:items-start sm:justify-between">
+  return <div className="grid min-w-0 gap-5">
+    <section className={compact ? "min-w-0" : "min-w-0 rounded-xl border bg-card p-5 shadow-sm"}>
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div className="min-w-0">
-          <h3 className="text-base font-medium">{compact ? (zh ? '本次任务使用' : 'Use for this task') : (zh ? '公网服务模型' : 'Public service models')}</h3>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{compact
-            ? (zh ? '为会议转写与纪要选择模型，修改用于下一次处理' : 'Choose models for meeting transcription and notes. Changes apply to the next run.')
-            : (zh ? '会议转写与纪要仅使用固定公网服务，请明确选择下一次处理使用的模型' : 'Meeting transcription and notes use the fixed public service. Choose models explicitly for the next run.')}</p>
+          <h3 className="text-base font-semibold">{compact ? (zh ? '本次任务使用' : 'Use for this task') : (zh ? '默认处理模型' : 'Default models')}</h3>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{compact
+            ? (zh ? '修改自动保存，用于下一次处理。' : 'Changes save automatically for the next run.')
+            : (zh ? '用于会议转写与内容总结，修改后自动保存。' : 'Used for meeting transcription and summaries; saves automatically.')}</p>
         </div>
-        {config?.mode === 'cloud' && <Button variant="outline" size="sm" className="shrink-0" disabled={loading || saving} onClick={() => setRefresh(value => value + 1)}>
-          <RefreshCw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />{loading ? (zh ? '正在读取' : 'Loading') : (zh ? '刷新' : 'Refresh')}
+        {config?.mode === 'cloud' && <Button variant="outline" size="sm" className="h-8 shrink-0 text-xs" disabled={loading || saving} onClick={() => setRefresh(value => value + 1)}>
+          <RefreshCw className="size-3.5" strokeWidth={1.75} aria-hidden="true" />{loading ? (zh ? '正在读取' : 'Loading') : (zh ? '刷新' : 'Refresh')}
         </Button>}
       </header>
 
-      <div className="grid gap-5 py-5">
+      <div className="grid gap-4 pt-4">
         {config?.mode === 'cloud' && <>
-          <div className="flex flex-col gap-2 border-y py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Server className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              <span>{zh ? '模型服务' : 'Model service'}</span>
-            </div>
-            <div className="min-w-0 sm:text-right">
-              <p className="truncate font-mono text-xs text-foreground">{config.server_url || (zh ? '由服务端固定' : 'Fixed by the service')}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{zh ? '公网地址，不可编辑' : 'Public address, read only'}</p>
-            </div>
-          </div>
-
-          <div className={compact ? 'grid gap-4' : 'grid min-w-0 gap-4 xl:grid-cols-2'}>
+          <div className={compact ? 'grid gap-4' : 'grid min-w-0 gap-4 sm:grid-cols-2'}>
             {(['asr', 'llm'] as const).map(kind => {
               const selected = kind === 'asr' ? selectedAsr : selectedLlm
               const choices = models.filter(model => model.modelType === kind && (kind !== 'asr' || meetingReady(model).ready))
               return <div key={kind} className="grid min-w-0 gap-2">
-                <Label htmlFor={`${fieldId}-${kind}`}>{kind === 'asr' ? (zh ? '语音转写' : 'Speech recognition') : (zh ? '内容总结 / 画面分析' : 'Summary / image analysis')}</Label>
+                <Label htmlFor={`${fieldId}-${kind}`} className="text-xs font-medium text-muted-foreground">{kind === 'asr' ? (zh ? '语音转写' : 'Speech recognition') : (zh ? '内容总结 / 画面分析' : 'Summary / image analysis')}</Label>
                 <Select value={selected} disabled={saving || loading || Boolean(catalogError) || choices.length === 0} onValueChange={value => {
                   const normalized = value
                   if (!choices.some(model => model.id === normalized && modelEligible(model) &&
                     (kind !== 'asr' || meetingReady(model).ready))) return
                   void saveModels(kind === 'asr' ? normalized : selectedAsr, kind === 'llm' ? normalized : selectedLlm).catch(() => undefined)
                 }}>
-                  <SelectTrigger id={`${fieldId}-${kind}`} aria-describedby={kind === 'asr' && speechReadiness?.ready ? `${fieldId}-asr-help` : undefined} className="h-11 w-full min-w-0 overflow-hidden">
+                  <SelectTrigger id={`${fieldId}-${kind}`} aria-describedby={kind === 'asr' && speechReadiness?.ready ? `${fieldId}-asr-help` : undefined} className="h-10 w-full min-w-0 overflow-hidden bg-background">
                     <SelectValue className="truncate" placeholder={zh ? '请选择模型' : 'Choose a model'} />
                   </SelectTrigger>
                   <SelectContent>
@@ -132,14 +121,25 @@ export function ModelSourcePanel({ compact = false }: { compact?: boolean }) {
             : 'The public service does not currently offer a meeting model with whole-file recognition, speaker diarization and timestamps. Refresh later or contact your administrator. Your saved selection is retained and will not be replaced automatically.'}</AlertDescription></Alert>}
           {!loading && !catalogError && !models.some(model => model.modelType === 'llm' && modelEligible(model)) && <p role="status" className="text-sm text-muted-foreground">{zh ? '暂无可用总结模型，请检查公网服务配置后刷新。' : 'No summary model is available. Check the public service configuration and refresh.'}</p>}
 
-          {speechChoice && speechReadiness?.ready && <div id={`${fieldId}-asr-help`} className="max-w-2xl text-sm leading-6 text-muted-foreground" role="status">
-            {recordedAudioDescription(speechChoice, zh)}
-            <p className="mt-1">{zh ? '会议录音整段提交，结果包含说话人与发言时间。' : 'Each meeting is submitted as one recording and returns speakers and timings.'}</p>
-          </div>}
-
-          <p className="max-w-2xl text-xs leading-5 text-muted-foreground" role="status">{saving
-            ? (zh ? '正在保存' : 'Saving')
-            : (zh ? '选择自动保存，用于下一次生成' : 'Selections save automatically for the next run')}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/35 px-3 py-2 text-xs text-muted-foreground">
+            <div id={`${fieldId}-asr-help`} role="status" className="min-w-0 space-y-0.5">
+              {saving ? (
+                <span>{zh ? '正在保存' : 'Saving'}</span>
+              ) : speechChoice && speechReadiness?.ready ? (
+                <>
+                  <p>{recordedAudioDescription(speechChoice, zh)}</p>
+                  <p>{zh ? '会议录音整段提交，结果包含说话人与发言时间。' : 'Each meeting is submitted as one recording and returns speakers and timings.'}</p>
+                </>
+              ) : (
+                <span>{zh ? '选择自动保存，用于下一次生成' : 'Selections save automatically for the next run'}</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground/85">
+              <Server className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="font-mono">{config.server_url || (zh ? '由服务端固定' : 'Fixed by the service')}</span>
+              <span className="hidden sm:inline">{zh ? '公网地址，不可编辑' : 'Public address, read only'}</span>
+            </div>
+          </div>
 
           {meetingBlockedSpeech && <Alert><AlertDescription>{zh
             ? `原语音选择不满足会议转写要求：${speechReadiness?.reason}。已保留原选择，请明确选择可用会议模型。`

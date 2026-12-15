@@ -7,7 +7,7 @@ export function resolveDesktopDevProfile({ environment = 'lan', version } = {}) 
     environment,
     server,
     integrationUrl: desktopIntegrationUrl,
-    feishuTransport: "cli",
+    feishuTransport: process.env.VINOTE_FEISHU_TRANSPORT?.trim() || "oauth",
     productName: lan ? 'VINote Test Dev' : 'VINote Public Dev',
     identifier: lan ? 'app.vinote.desktop.test.dev' : 'app.vinote.desktop.dev',
     tracingEnvironment: 'development',

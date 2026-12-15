@@ -10,11 +10,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useViewState } from "@/hooks/useViewState";
 import {
+  ArrowRight,
   ChevronRight,
   FileAudio,
   FileText,
   FileVideo,
+  Play,
   Search,
+  Sparkles,
 } from "lucide-react";
 import { LocalRecordingPreview } from "./LocalRecordingPreview";
 import { notePreview } from "@/lib/notePreview";
@@ -146,12 +149,18 @@ function MeetingNoteItems({ notes, onOpenNote, taskStates, onAssociate, locatedN
   return <ul className="meeting-version-list grid min-w-0 gap-2">
     {items.map(({ note, savedTime, updatedTime, metadata, preview, signature }, index) => <li key={JSON.stringify([note.scope, note.teamId, note.workspaceKey, note.id])} className="min-w-0">
       <Button data-meeting-return-target={`${note.scope}:${note.teamId || ''}:note:${note.id}`} data-meeting-located={note.id === locatedNoteId || undefined}
-        aria-describedby={`${presentationId}-${index}`} aria-current={note.id === locatedNoteId ? 'true' : undefined} variant="ghost" className={`meeting-version-row h-auto min-h-11 w-full items-start justify-start whitespace-normal py-3 text-left ${note.id === locatedNoteId ? 'ring-2 ring-ring' : ''}`} onClick={() => onOpenNote(note.id)}>
+        aria-describedby={`${presentationId}-${index}`} aria-current={note.id === locatedNoteId ? 'true' : undefined} variant="ghost" className={`meeting-version-row h-auto min-h-11 w-full items-start justify-start whitespace-normal py-2 text-left ${note.id === locatedNoteId ? 'ring-2 ring-ring' : ''}`} onClick={() => onOpenNote(note.id)}>
         <span className="min-w-0">
-          <span className="block [overflow-wrap:anywhere]">查看纪要 · {note.title}</span>
-          <span className="mt-1 block text-xs leading-5 text-muted-foreground">保存于 <span title={savedTime.full} className="tabular-nums">{savedTime.full}</span>{metadata && ` · ${metadata}`}</span>
-          <span className="mt-1 block text-xs leading-5 text-muted-foreground">记录更新于 <span className="tabular-nums">{updatedTime.full}</span> · {meetingNoteState(note, taskStates)}</span>
-          <span className="mt-2 line-clamp-2 [overflow-wrap:anywhere] text-xs leading-5 text-muted-foreground">{preview}</span>
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span className="[overflow-wrap:anywhere] font-semibold text-foreground">查看纪要 · {note.title}</span>
+            <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{meetingNoteState(note, taskStates)}</span>
+          </span>
+          <span className="mt-1.5 line-clamp-2 [overflow-wrap:anywhere] text-xs leading-5 text-muted-foreground">{preview}</span>
+          <span className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground/85">
+            <span>保存于 <span title={savedTime.full} className="tabular-nums">{savedTime.short}</span></span>
+            {metadata && <span>· {metadata}</span>}
+            <span>· 记录更新于 <span className="tabular-nums">{updatedTime.short}</span></span>
+          </span>
         </span>
       </Button>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
@@ -359,10 +368,33 @@ export function MeetingWorkbench({
           aria-label="记录列表"
           className="min-w-0"
         >
-          {(allRows.length > 0 || !!importedSourceCount || query || selectedDate || filter !== '全部') && <div className="mb-2 flex flex-wrap items-center gap-3 border-b pb-3">
-            <div className="relative min-w-0 flex-1 sm:max-w-sm"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" /><Input aria-label="搜索记录" placeholder="搜索标题或会议内容" value={query} onChange={event => setQuery(event.target.value)} className="h-9 pl-9" /></div>
+          {(allRows.length > 0 || !!importedSourceCount || query || selectedDate || filter !== '全部') && <div className="mb-2 flex flex-wrap items-center gap-2.5 border-b pb-3">
+            <div className="relative min-w-0 flex-1 sm:max-w-xs"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" /><Input aria-label="搜索记录" placeholder="搜索会议或纪要内容" value={query} onChange={event => setQuery(event.target.value)} className="h-9 pl-9" /></div>
             <Tabs className="min-w-0" value={activeView} onValueChange={value => changeView(value === 'pending' ? 'pending' : 'meetings')}><TabsList aria-label="会议档案视图" className="line-tabs h-9"><TabsTrigger value="meetings">按日期浏览</TabsTrigger><TabsTrigger ref={pendingTab} value="pending">未关联原录制</TabsTrigger></TabsList></Tabs>
-            {!pendingView && <Button variant="outline" className="h-9" onClick={() => setFiltersOpen(true)}>筛选会议{(selectedDate || filter !== '全部') ? ' · 已筛选' : ''}</Button>}
+            {!pendingView && (
+              <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-card p-1" role="tablist" aria-label="会议状态快捷筛选">
+                {([
+                  { value: '全部', label: '全部' },
+                  { value: '未生成', label: '待生成' },
+                  { value: '处理中', label: '处理中' },
+                  { value: '已完成', label: '已有纪要' },
+                ] as const).map(item => (
+                  <Button
+                    key={item.value}
+                    type="button"
+                    role="tab"
+                    variant={filter === item.value ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setFilter(item.value)}
+                    aria-selected={filter === item.value}
+                    className={`h-7 rounded-md px-2.5 text-xs font-medium ${filter === item.value ? '' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {!pendingView && <Button variant="outline" size="sm" className="h-9" onClick={() => setFiltersOpen(true)}>筛选会议{(selectedDate || filter !== '全部') ? ' · 已筛选' : ''}</Button>}
           </div>}
           <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>筛选会议</DialogTitle><DialogDescription>按会议日期与处理状态查找，关闭后保留选择。</DialogDescription></DialogHeader><div className="grid gap-5">
               {!pendingView && <label className="flex items-center gap-2 text-xs text-muted-foreground">会议日期<Input type="date" aria-label="按会议日期筛选" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} className="w-auto" />{selectedDate && <Button variant="ghost" size="sm" onClick={() => setSelectedDate('')}>全部日期</Button>}</label>}
@@ -417,9 +449,23 @@ export function MeetingWorkbench({
             const relatedLabel = row.notes.length
               ? `关联纪要（${row.notes.length}条）${hasOriginal ? "与原录制" : ""}`
               : "查看原录制";
+            const isVideoSource = row.recording
+              ? Boolean(row.recording.options.screen || row.recording.options.meetingType === "video")
+              : row.note?.sourceType === "meeting_video";
+            const mediaKindLabel = row.recording
+              ? isVideoSource ? "录屏原件" : "录音原件"
+              : row.note?.sourceType === "meeting_video"
+                ? "录屏会议"
+                : row.note?.sourceType === "meeting_recording"
+                  ? "录音会议"
+                  : "会议";
+            const latestNote = row.notes[0];
+            const rawLatestPreview = latestNote ? notePreview(latestNote.content || "") : "";
+            const latestPreview = latestNote && rawLatestPreview.startsWith(latestNote.title)
+              ? rawLatestPreview.slice(latestNote.title.length).replace(/^[\s:：·\-—]+/, "").trim()
+              : rawLatestPreview;
             const Icon = row.recording
-              ? row.recording.options.screen ||
-                row.recording.options.meetingType === "video"
+              ? isVideoSource
                 ? FileVideo
                 : FileAudio
               : row.note?.sourceType === "meeting_video"
@@ -428,8 +474,9 @@ export function MeetingWorkbench({
                   ? FileAudio
                   : FileText;
             return (
-              <div key={row.key} data-meeting-row-key={row.key} data-meeting-row-ids={JSON.stringify(viewIds)} className="border-b">
-              {(index === 0 || visible[index - 1].displayDate !== row.displayDate) && <h2 className="border-b bg-background px-3 pb-2 pt-6 text-sm font-medium">{dayLabel(row.displayDate, '录制日期未记录')}</h2>}
+              <div key={row.key} className="mb-3">
+              {(index === 0 || visible[index - 1].displayDate !== row.displayDate) && <h2 className="px-1 pb-2 pt-4 text-xs font-semibold tracking-wide text-muted-foreground">{dayLabel(row.displayDate, '录制日期未记录')}</h2>}
+              <div data-meeting-row-key={row.key} data-meeting-row-ids={JSON.stringify(viewIds)} className={`overflow-hidden rounded-xl border bg-card shadow-sm transition-all ${expanded ? "border-primary/35 shadow-md" : "hover:border-primary/25 hover:shadow"}`}>
               <button
                 key={row.key}
                 type="button"
@@ -439,24 +486,33 @@ export function MeetingWorkbench({
                 aria-expanded={expanded}
                 aria-controls={panelId}
                 onClick={() => setRowExpanded(viewIds, !expanded)}
-                className={`meeting-source-row flex w-full items-start gap-3 px-2 py-4 text-left transition-colors motion-reduce:transition-none hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring ${expanded ? "bg-muted/50" : ""}`}
+                className={`meeting-source-row flex w-full items-start gap-3.5 px-4 py-3.5 text-left transition-colors motion-reduce:transition-none hover:bg-muted/35 focus-visible:outline focus-visible:outline-ring ${expanded ? "bg-primary/[0.03]" : ""}`}
               >
-                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted/40 text-muted-foreground">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words text-sm font-medium tabular-nums">
-                    {row.title}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="break-words text-[15px] font-semibold leading-snug text-foreground tabular-nums">
+                      {row.title}
+                    </span>
+                    <span
+                      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        row.state === "需处理"
+                          ? "bg-destructive/10 text-destructive"
+                          : row.state === "已完成"
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "bg-primary/10 text-primary"
+                      }`}
+                    >
+                      {row.state === "已完成" ? "已生成纪要" : row.state === "未生成" ? "待生成纪要" : row.state}
+                    </span>
                   </span>
-                  <span className="meeting-source-meta mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {isRecordingDate && <span title={time.full} className="tabular-nums">录制于 {time.full}</span>}
+                  <span className="meeting-source-meta mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground/75">{mediaKindLabel}</span>
+                    {isRecordingDate && <span title={time.full} className="tabular-nums">录制于 {time.short}</span>}
                     {duration && <span className="tabular-nums">{duration}</span>}
                     {row.notes.length > 0 && <span>{row.notes.length} 份纪要</span>}
-                    <span
-                      className={row.state === "需处理" ? "text-destructive" : row.state === "已完成" ? "text-emerald-700 dark:text-emerald-300" : undefined}
-                    >
-                      {row.state === "已完成" ? "纪要已完成" : row.state}
-                    </span>
                   </span>
                   <MeetingProcessingStatus row={row} taskStates={taskStates} />
                   {row.recording?.processingError && (
@@ -465,40 +521,106 @@ export function MeetingWorkbench({
                     </span>
                   )}
                 </span>
-                <ChevronRight aria-hidden="true" className={`mt-1 size-4 shrink-0 text-muted-foreground ${expanded ? 'rotate-90' : ''}`} />
+                <ChevronRight aria-hidden="true" className={`mt-1 size-4 shrink-0 text-muted-foreground transition-transform ${expanded ? 'rotate-90 text-primary' : ''}`} />
               </button>
               {hasRelated && <details id={panelId} className="meeting-source-contents min-w-0 text-sm [overflow-wrap:anywhere]" open={expanded} onToggle={event => setRowExpanded(viewIds, event.currentTarget.open)}>
                 <summary hidden data-meeting-row-fallback aria-label={`${row.title} · ${relatedLabel}`} className="min-h-11 cursor-pointer break-words rounded-md py-3 text-muted-foreground focus-visible:outline focus-visible:outline-ring">{relatedLabel}</summary>
-                <div className="grid min-w-0 gap-4 pb-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{row.displayDate ? `会议日期 · ${row.displayDate}` : '可补填会议日期'}</span><MeetingDisplayEditor sourceKey={row.displayKey} recording={row.recording} title={(display[row.displayKey || ''] ? display[row.displayKey || ''].title : row.recording?.displayTitle || (row.recording?.titleEdited ? row.recording.options.title : '')) || ''} date={row.displayDate} onSaved={() => { void onAssociated?.(); }} /></div>
-                  {onDeleteMeeting && (!canDeleteMeeting || canDeleteMeeting(row)) && <Button variant="ghost" className="w-fit text-destructive" onClick={() => { setDeleteError(''); setDeletingRow(row); }}>删除整场会议</Button>}
+                <div className="grid min-w-0 gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-xs font-medium text-muted-foreground">{row.displayDate ? `会议日期 · ${row.displayDate}` : '可补填会议日期'}</span>
+                      <MeetingDisplayEditor sourceKey={row.displayKey} recording={row.recording} title={(display[row.displayKey || ''] ? display[row.displayKey || ''].title : row.recording?.displayTitle || (row.recording?.titleEdited ? row.recording.options.title : '')) || ''} date={row.displayDate} onSaved={() => { void onAssociated?.(); }} />
+                    </div>
+                    {onDeleteMeeting && (!canDeleteMeeting || canDeleteMeeting(row)) && <Button variant="ghost" size="sm" className="h-8 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => { setDeleteError(''); setDeletingRow(row); }}>删除整场会议</Button>}
+                  </div>
                   {row.notes.length > 0 && <section aria-label="关联纪要" className="grid gap-2">
-                    <h3 className="text-xs font-medium text-muted-foreground">纪要版本</h3>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">纪要版本</h3>
 
                     <MeetingNoteItems notes={row.notes} onOpenNote={onOpenNote} taskStates={taskStates} locatedNoteId={focusedNote?.id} ownerId={ownerId} expanded={expanded} />
                   </section>}
                   {row.recordings.length > 0 && <section aria-label="关联原录制" className="grid gap-2">
-                    <h3 className="text-xs font-medium text-muted-foreground">原录制</h3>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">原录制</h3>
                     {row.recordings.map(recording => {
                       const recordedTime = meetingTime(recording.startedAt);
                       const originalDuration = recordingDuration(recording.elapsedSeconds);
-                      return <Button key={recording.id} variant="ghost" className="h-auto min-h-11 w-full items-start justify-start whitespace-normal py-3 text-left" onClick={() => { setSelectedKey(row.key); setPreviewRecordingId(recording.id); setPreviewOpen(true) }}>
+                      return <Button key={recording.id} variant="outline" className="h-auto min-h-11 w-full items-start justify-start whitespace-normal rounded-lg bg-card px-3.5 py-2.5 text-left hover:border-primary/35" onClick={() => { setSelectedKey(row.key); setPreviewRecordingId(recording.id); setPreviewOpen(true) }}>
                         <span className="min-w-0">
-                          <span className="block break-words">查看原录制 · {recording.options.title || "未命名录制"}</span>
-                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">录制于 <span className="tabular-nums">{recordedTime.full}</span>{originalDuration && ` · ${originalDuration}`}</span>
+                          <span className="block break-words text-sm font-medium">查看原录制 · {recording.options.title || "未命名录制"}</span>
+                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">录制于 <span className="tabular-nums">{recordedTime.short}</span>{originalDuration && ` · ${originalDuration}`}</span>
                         </span>
                       </Button>;
                     })}
                   </section>}
                   {retainedSource && <section aria-label="关联原录制" className="grid gap-2">
-                    <h3 className="text-xs font-medium text-muted-foreground">原录制</h3>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">原录制</h3>
                     <p className="text-xs leading-5 text-muted-foreground">打开关联纪要查看来源，原录制是否可用以详情核验为准。纪要和旧稿始终保留。</p>
-                    <Button variant="ghost" className="h-auto min-h-11 w-full justify-start whitespace-normal py-3 text-left" onClick={() => onOpenNote(retainedSource.id)}>
+                    <Button variant="outline" className="h-auto min-h-11 w-full justify-start whitespace-normal rounded-lg bg-card px-3.5 py-2.5 text-left hover:border-primary/35" onClick={() => onOpenNote(retainedSource.id)}>
                       查看原录制 · {retainedSource.title}
                     </Button>
                   </section>}
                 </div>
               </details>}
+              {!expanded && row.notes.length === 0 && row.recording && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t bg-muted/20 px-4 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2 border-l-2 border-muted-foreground/30 pl-2.5 text-xs text-muted-foreground">
+                    <span>{mediaKindLabel}已保存{duration ? `（${duration}）` : ''}，尚未生成会议纪要</span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-7 gap-1.5 rounded-lg bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/15"
+                    onClick={() => { setSelectedKey(row.key); setPreviewRecordingId(row.recording!.id); setPreviewOpen(true); }}
+                  >
+                    <Sparkles className="size-3.5" aria-hidden="true" />
+                    回看并生成纪要
+                  </Button>
+                </div>
+              )}
+              {!expanded && latestNote && (
+                <div className="border-t bg-muted/15 px-4 py-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5 border-l-2 border-primary/40 pl-3">
+                    <button
+                      type="button"
+                      aria-label={`打开会议纪要 · ${latestNote.title}`}
+                      onClick={() => onOpenNote(latestNote.id)}
+                      className="group flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg bg-background/95 px-3 py-2 text-left ring-1 ring-border/70 transition-all hover:bg-background hover:ring-primary/35 focus-visible:outline focus-visible:outline-ring"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5 text-[11px] font-medium text-primary">
+                          <FileText className="size-3 shrink-0" aria-hidden="true" />
+                          <span>会议纪要{row.notes.length > 1 ? ` · 最新（共 ${row.notes.length} 份）` : ''}</span>
+                        </span>
+                        <span className="mt-0.5 block truncate text-sm font-medium text-foreground">
+                          {latestNote.title}
+                        </span>
+                        {latestPreview && (
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                            {latestPreview}
+                          </span>
+                        )}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                        阅读纪要
+                        <ArrowRight className="size-3" aria-hidden="true" />
+                      </span>
+                    </button>
+                    {row.recording && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 shrink-0 gap-1.5 rounded-lg bg-background px-3 text-xs"
+                        onClick={() => { setSelectedKey(row.key); setPreviewRecordingId(row.recording!.id); setPreviewOpen(true); }}
+                      >
+                        <Play className="size-3" aria-hidden="true" />
+                        原录制
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+              </div>
               </div>
             );
           })}
@@ -544,18 +666,17 @@ export function MeetingWorkbench({
           <AssociateMeetingDialog key={JSON.stringify([ownerId, associationContextKey, associating.note.id])}
             noteId={associationNoteId(associating.note)!} noteTitle={associating.note.title} ownerId={ownerId}
             onClose={() => setAssociating(undefined)} onAssociated={associationCompleted} />}
-        <Sheet open={previewOpen} onOpenChange={setPreviewOpen}><SheetContent className="w-full sm:max-w-md"><SheetHeader><SheetTitle>录制详情</SheetTitle><SheetDescription>回放录制、导出文件，或继续生成会议纪要。</SheetDescription></SheetHeader><div className="flex min-w-0 flex-col gap-4 pt-6">
+        <Sheet open={previewOpen} onOpenChange={setPreviewOpen}><SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-md"><SheetHeader className="border-b pb-4"><SheetTitle className="text-base font-semibold">录制详情</SheetTitle><SheetDescription className="text-xs">回放录制、导出文件，或继续生成会议纪要。</SheetDescription></SheetHeader><div className="flex min-w-0 flex-1 flex-col gap-4 pt-4">
           {selected ? (
             <>
-              <div>
-                <p className="text-xs text-muted-foreground">选中记录</p>
-                <h2 className="mt-3 line-clamp-3 break-words text-lg font-semibold tracking-[-0.015em]">
+              <div className="space-y-1.5">
+                <h2 className="line-clamp-2 break-words text-base font-semibold leading-snug text-foreground">
                   {previewRecording?.options.title || selected.title}
                 </h2>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  录制于 <span className="tabular-nums">{selectedRecordingTime.full}</span>
-                  {selectedRecordingDuration && ` · ${selectedRecordingDuration}`}
-                </p>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span className="tabular-nums">录制于 {selectedRecordingTime.short}</span>
+                  {selectedRecordingDuration && <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-foreground">{selectedRecordingDuration}</span>}
+                </div>
               </div>
               {previewRecording && (
                 <LocalRecordingPreview

@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { readRelease, releasePlan, RELEASE_REPOSITORIES, sha256 } from './ota-release.mjs'
+import { buildTosDesktopLatest, readTosConfig, uploadTosFile, uploadTosObject } from './tos-ota.mjs'
 
 function gh(args, options = {}) {
   const result = spawnSync('gh', args, { encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024, ...options })
@@ -62,9 +63,26 @@ async function verifyAssets(api, item, expected, allowed = []) {
   }
 }
 
+export async function publishDesktopTosMirror(plan, manifestAsset, tosConfig = readTosConfig()) {
+  if (!tosConfig.configured) return null
+  const versionDir = `desktop/v${plan.version}`
+  const uploaded = []
+  for (const asset of [...plan.assets, manifestAsset]) {
+    const contentType = asset.name.endsWith('.json') ? 'application/json; charset=utf-8' : 'application/octet-stream'
+    uploaded.push(await uploadTosFile(tosConfig, `${versionDir}/${asset.name}`, asset.path, { contentType }))
+  }
+  const latestPayload = JSON.stringify(buildTosDesktopLatest(plan, tosConfig.publicBaseUrl, tosConfig.prefix), null, 2) + '\n'
+  const latest = await uploadTosObject(tosConfig, 'desktop/latest.json', latestPayload, {
+    contentType: 'application/json; charset=utf-8',
+    cacheControl: 'no-cache, max-age=60',
+  })
+  return { prefix: tosConfig.prefix, uploaded: uploaded.length, latestUrl: latest.url }
+}
+
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     publish: { type: 'boolean', default: false }, plan: { type: 'boolean', default: false },
+    tos: { type: 'boolean', default: false },
     notes: { type: 'string' }, output: { type: 'string', default: '.desktop-build/release' }, 'public-key': { type: 'string' },
   } })
   const configured = JSON.parse(readFileSync(new URL('../config/desktop-updater-public.json', import.meta.url), 'utf8')).pubkey
@@ -74,17 +92,25 @@ async function main() {
   if (values.plan) { console.log(JSON.stringify(plan, null, 2)); return }
   const output = resolve(values.output, plan.tag)
   mkdirSync(output, { recursive: true })
+  let lastMetadata = null
   const result = await publishRelease(plan, {
     api: (method, path, body) => JSON.parse(gh(['api', '--method', method, path, ...(body ? ['--input', '-'] : [])], body ? { input: JSON.stringify(body) } : {})),
     upload: (repo, tag, asset) => gh(['release', 'upload', tag, asset.path, '--repo', repo, '--clobber']),
     writeMetadata: () => {
       const write = (name, data) => { const path = join(output, name); writeFileSync(path, JSON.stringify(data, null, 2) + '\n'); return { name, path, sha256: sha256(readFileSync(path)) } }
-      return {
+      lastMetadata = {
         manifest: write('manifest.json', { version: plan.version, commit: plan.commit, channel: 'release', files: plan.assets.map(({ name, sha256 }) => ({ name, sha256 })) }),
         latest: write('latest.json', plan.latest),
       }
+      return lastMetadata
     },
   }, { publish: values.publish })
-  console.log(JSON.stringify(result, null, 2))
+  const tosConfig = readTosConfig()
+  let tosMirror = null
+  if (values.tos || (values.publish && tosConfig.configured)) {
+    if (!tosConfig.configured) throw new Error('--tos requires ORULINK_OTA_TOS_ACCESS_KEY_ID, ORULINK_OTA_TOS_ACCESS_KEY_SECRET, and ORULINK_OTA_TOS_BUCKET')
+    tosMirror = await publishDesktopTosMirror(plan, lastMetadata.manifest, tosConfig)
+  }
+  console.log(JSON.stringify({ releases: result, ...(tosMirror ? { tosMirror } : {}) }, null, 2))
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main().catch(error => { console.error(error.message); process.exitCode = 1 })

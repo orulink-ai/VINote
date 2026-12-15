@@ -514,16 +514,22 @@ export function Meetings() {
                   ? "会议"
                   : "Recordings"}
           </h1>
-          {!isCapturing && <p className="mt-2 text-sm text-muted-foreground">录制、导入会议，查看每场会议的纪要与原文件。</p>}
+          {!isCapturing && (
+            <div className="mt-1.5 flex items-center gap-3 text-xs tabular-nums text-muted-foreground">
+              <span><strong className="font-semibold text-foreground">{meetingNotes.length}</strong> {zh ? '份纪要' : 'minutes'}</span>
+              <span aria-hidden="true">·</span>
+              <span><strong className="font-semibold text-foreground">{workspacePending.length}</strong> {zh ? '条本地录音' : 'local recordings'}</span>
+            </div>
+          )}
           {isCapturing && (
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
               {zh
-                ? "专注讨论即可。录制结束并保存后，再选择是否生成会议纪要。"
-                : "Record first, then choose whether to generate notes after saving."}
+                ? "录制结束后先保存原文件，再选择是否生成纪要。"
+                : "Audio saves first; choose whether to generate minutes after stopping."}
             </p>
           )}
         </div>
-        {isCapturing ? <span className="pt-1 text-xs text-muted-foreground">{workspace}</span> : <div className="flex flex-wrap gap-2"><Button onClick={() => setSetupOpen(true)} disabled={busy}><Mic />{zh ? '录制会议' : 'Record meeting'}</Button><Button variant="outline" onClick={() => navigate(`/generate?meeting=1&intent=import&draft=${crypto.randomUUID()}`, { state: { returnTo: location.pathname + location.search + location.hash } })}><Upload />{zh ? '导入会议' : 'Import meeting'}</Button></div>}
+        {isCapturing ? <span className="pt-1 text-xs text-muted-foreground">{workspace}</span> : <div className="flex flex-wrap gap-2"><Button className="rounded-xl px-4 shadow-sm" onClick={() => setSetupOpen(true)} disabled={busy}><Mic />{zh ? '录制会议' : 'Record meeting'}</Button><Button variant="outline" className="rounded-xl bg-card px-4" onClick={() => navigate(`/generate?meeting=1&intent=import&draft=${crypto.randomUUID()}`, { state: { returnTo: location.pathname + location.search + location.hash } })}><Upload />{zh ? '导入会议' : 'Import meeting'}</Button></div>}
       </header>
 
       {isCapturing ? (

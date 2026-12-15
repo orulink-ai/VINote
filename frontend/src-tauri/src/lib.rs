@@ -1,5 +1,6 @@
 mod original_download;
 mod original_reveal;
+mod system_audio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -41,6 +42,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(RecorderRuntimeState::default())
         .manage(original_download::Downloads::default())
+        .manage(system_audio::SystemAudioState::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
@@ -69,6 +71,9 @@ pub fn run() {
             show_main_window,
             set_recorder_window_layout,
             set_recorder_window_size,
+            system_audio::system_audio_capabilities,
+            system_audio::start_system_audio_capture,
+            system_audio::stop_system_audio_capture,
         ])
         .build(tauri::generate_context!())
         .expect("error while building VINote");
@@ -282,8 +287,11 @@ fn should_prevent_app_exit(recorder_active: bool) -> bool {
 
 fn handle_run_event(app: &AppHandle, event: RunEvent) {
     match event {
-        #[cfg(not(debug_assertions))]
         RunEvent::Exit => {
+            if let Some(sys_audio) = app.try_state::<system_audio::SystemAudioState>() {
+                sys_audio.stop_all();
+            }
+            #[cfg(not(debug_assertions))]
             if let Some(backend) = app.try_state::<desktop_backend::Backend>() {
                 if let Ok(mut child) = backend.0.lock() {
                     if let Some(mut child) = child.take() { let _ = child.kill(); let _ = child.wait(); }

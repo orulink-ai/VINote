@@ -64,7 +64,7 @@ def principal(request: Request):
         # remotely supplied integration principal or shared cloud connection.
         user = get_current_user(request, None)
         return user.user_id, user.user_id
-    if request.headers.get("x-vinote-client") == "desktop":
+    if request.headers.get("x-vinote-client") == "desktop" and settings.feishu_transport == "cli" and not settings.feishu_service_url:
         raise HTTPException(503, "本机飞书服务未启用。请完全退出 VINote，并使用最新版桌面应用重新打开。")
     if authorization.startswith("Bearer "):
         # This route alone accepts a verified Supabase bearer. No unsigned JWT claims.
@@ -168,7 +168,7 @@ def status(identity=Depends(principal), response: Response = None):
         response.headers["Cache-Control"] = "no-store"
     remote, result = proxy(identity, "GET", "/status")
     if remote:
-        return result
+        return {**result, "transport": result.get("transport") or "oauth"}
     result = service.for_owner(identity[0]).status(identity[0])
     from app.services.feishu_cli import enabled
     if not enabled():

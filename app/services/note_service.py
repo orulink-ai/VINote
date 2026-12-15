@@ -691,6 +691,61 @@ class NoteService:
                 self.artifact_service, context.task_dir, {'task_id': context.task_id, **diagnostic}))
         # Diagnostic working material only: never a saved result, a checkpoint
         # authorizing another model call, or evidence of a successful review.
+        if context.style == "meeting":
+            try:
+                from app.services.meeting_visual_speaker_alignment import (
+                    align_speakers_from_multimodal_evidence,
+                    format_auto_speaker_guidance,
+                )
+                visual_obs_path = context.task_dir / "visual_observations.json"
+                visual_text = ""
+                if visual_obs_path.exists():
+                    visual_payload = json.loads(visual_obs_path.read_text(encoding="utf-8"))
+                    if isinstance(visual_payload, dict) and isinstance(visual_payload.get("text"), str):
+                        visual_text = visual_payload["text"]
+                aligned_speakers = align_speakers_from_multimodal_evidence(
+                    turns=transcript.metadata.get("speaker_evidence", []),
+                    segments=[
+                        {
+                            "speaker_id": getattr(s, "speaker_id", None),
+                            "start": getattr(s, "start", 0.0),
+                            "end": getattr(s, "end", 0.0),
+                            "text": getattr(s, "text", ""),
+                            "timestamp_estimated": getattr(s, "timestamp_estimated", False),
+                        }
+                        for s in summary_segments
+                    ],
+                    visual_text=visual_text,
+                )
+                if aligned_speakers:
+                    self.artifact_service.write_json(
+                        context.task_dir / "speaker_identities.json",
+                        {
+                            "protocol": 1,
+                            "speakers": [
+                                {
+                                    "speaker_id": row.speaker_id,
+                                    "bound_name": row.bound_name,
+                                    "confidence": row.confidence,
+                                    "candidates": [
+                                        {
+                                            "name": c.name,
+                                            "confidence": c.confidence,
+                                            "auto_bound": c.auto_bound,
+                                            "reasons": list(c.reasons),
+                                        }
+                                        for c in row.candidates
+                                    ],
+                                }
+                                for row in aligned_speakers
+                            ],
+                        },
+                    )
+                    auto_guidance = format_auto_speaker_guidance(aligned_speakers)
+                    if auto_guidance:
+                        summary_extras = "\n\n".join(part for part in (summary_extras, auto_guidance) if part)
+            except Exception as error:
+                logger.warning("Visual-audio speaker alignment skipped: kind=%s", type(error).__name__)
         from app.llm.meeting_presentation import presentation_scope
         with presentation_scope(getattr(context, 'content_depth', None), getattr(context, 'presentation', None)) as presentation_state, capture_working_draft(lambda text: save_working_draft(self.artifact_service, context.task_dir, text), lambda text: save_working_draft_retry(self.artifact_service, context.task_dir, text)):
             try:

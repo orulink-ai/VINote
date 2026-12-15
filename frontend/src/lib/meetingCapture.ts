@@ -1,4 +1,5 @@
 import { captureDiagnostic, captureFailure } from './captureDiagnostics'
+import { startDesktopSystemAudioMixer } from './desktopSystemAudio'
 
 export type MeetingMode = 'recording' | 'minutes'
 export type MeetingType = 'audio' | 'video'
@@ -10,7 +11,7 @@ export interface MeetingCaptureOptions {
   title: string
   microphoneId: string
   screen: boolean
-  /** @deprecated Kept only for persisted recording compatibility. Screen capture ignores it. */
+  /** Capture computer/system audio via native desktop loopback (WASAPI on Windows). */
   systemAudio: boolean
   diarize: boolean
   speakerCount?: number
@@ -135,6 +136,7 @@ export async function captureMeetingSources(options: MeetingCaptureOptions, sign
     selectedMicrophone: Boolean(options.microphoneId),
   })
   const streams: MediaStream[] = []
+  const extraCleanups: Array<() => void> = []
   let disposed = false
   const registerStream = (stream: MediaStream) => {
     if (disposed) {
@@ -147,6 +149,10 @@ export async function captureMeetingSources(options: MeetingCaptureOptions, sign
   const cleanup = () => {
     captureDiagnostic('capture.cleanup')
     disposed = true
+    extraCleanups.forEach(fn => {
+      try { fn() } catch { /* ignore */ }
+    })
+    extraCleanups.length = 0
     streams.forEach(stream => stream.getTracks().forEach(track => track.stop()))
     streams.length = 0
     signal?.removeEventListener('abort', cleanup)
@@ -173,9 +179,31 @@ export async function captureMeetingSources(options: MeetingCaptureOptions, sign
     checkCancelled()
     const microphone = await acquireMeetingMicrophone(options.microphoneId, signal).then(registerStream)
     checkCancelled()
+
+    // When recording screen (or when systemAudio is explicitly requested), capture
+    // computer playback audio natively via Tauri WASAPI loopback and mix with mic.
+    let audioTracks = microphone.getAudioTracks()
+    let systemAudioActive = false
+    if (options.screen || options.systemAudio) {
+      const mixed = await startDesktopSystemAudioMixer(microphone)
+      if (disposed || signal?.aborted) {
+        mixed?.stop()
+        checkCancelled()
+      }
+      if (mixed) {
+        extraCleanups.push(mixed.stop)
+        registerStream(mixed.stream)
+        audioTracks = mixed.stream.getAudioTracks()
+        systemAudioActive = true
+      } else {
+        captureDiagnostic('system_audio.fallback_mic_only', { screen: options.screen })
+      }
+    }
+
     return {
-      stream: new MediaStream([...microphone.getAudioTracks(), ...(options.screen ? display?.getVideoTracks() || [] : [])]),
+      stream: new MediaStream([...audioTracks, ...(options.screen ? display?.getVideoTracks() || [] : [])]),
       display,
+      systemAudioActive,
       cleanup,
     }
   } catch (error) {

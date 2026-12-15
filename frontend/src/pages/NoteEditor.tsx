@@ -719,56 +719,37 @@ export function NoteEditor() {
 
   return (
     <div className="detail-page note-reading-workspace flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 sm:px-6 text-xs text-muted-foreground">
-        <Button
-          onClick={() =>
-            hasUnsavedChanges ? setLeaveOpen(true) : navigate(returnTo)
-          }
-          aria-label={zh ? pageParentLabel(returnTo) : "Return to list"}
-          variant="ghost"
-          size="sm"
-          className="h-7 px-0"
-        >
-          <ArrowLeft className="size-4" />
-          {zh ? pageParentLabel(returnTo) : 'Return to list'}
-        </Button>
-      </div>
-      <header className="note-reading-header min-w-0 shrink-0 px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)]">
-          <div className="min-w-0 flex-1">
-            <p className="mb-2 text-xs text-muted-foreground">{zh ? isMeetingContent ? '会议纪要' : '笔记' : isMeetingContent ? 'Meeting notes' : 'Note'}</p>
-            {workspaceMode === 'preview' ? <NoteDetailTitle key={id} title={localTitle || copy.noteEditor.untitled} zh={zh} /> : <div className="grid min-w-0 gap-2"><Label htmlFor="note-detail-title">{zh ? isMeetingContent ? '会议名称' : '笔记标题' : isMeetingContent ? 'Meeting title' : 'Note title'}</Label><Input id="note-detail-title" type="text" value={localTitle} disabled={saving} onChange={event => setLocalTitle(event.target.value)} placeholder={copy.noteEditor.untitled} className="w-full min-w-0 text-base" /></div>}
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">{[currentNote ? `${zh ? '已保存：' : 'Saved: '}${new Date(currentNote.createdAt).toLocaleString()}` : '', ['desktop', 'mobile', 'web'].includes(generationClient || '') ? noteOrigin(generationClient, zh) : '', workspaceBadge].filter(Boolean).join(' · ')}</p>
-          </div>
-          <div role="group" aria-label={zh ? '主要内容操作' : 'Primary content actions'} className="flex min-w-0 max-w-full flex-wrap items-start gap-2 sm:justify-end">
-            {!pendingMeeting && hasUnsavedChanges ? <Button onClick={() => void handleSave()} size="sm" disabled={saving || !localTitle.trim()} aria-label={saving ? copy.noteEditor.saving : copy.noteEditor.save}><Save className="size-4" />{saving ? copy.noteEditor.saving : copy.noteEditor.save}</Button> : !pendingMeeting ? <Button variant="outline" size="sm" onClick={() => { setNoteView('summary'); setWorkspaceMode(workspaceMode === 'preview' ? 'write' : 'preview'); }} disabled={saving}><Edit3 />{workspaceMode === 'preview' ? zh ? '编辑' : 'Edit' : zh ? '返回阅读' : 'Back to reading'}</Button> : null}
-            {!pendingMeeting && id && <FeishuDelivery disabled={hasUnsavedChanges || saving} noteId={id} title={currentNote?.title || localTitle} content={currentNote?.content || ''} onClose={() => setDeliveryRevision(value => value + 1)} />}
-          </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card/90 px-4 py-2 backdrop-blur-sm sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Button
+            onClick={() =>
+              hasUnsavedChanges ? setLeaveOpen(true) : navigate(returnTo)
+            }
+            aria-label={zh ? pageParentLabel(returnTo) : "Return to list"}
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" />
+            {zh ? pageParentLabel(returnTo) : 'Return to list'}
+          </Button>
+          <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+          <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+            {zh ? isMeetingContent ? '会议纪要' : '笔记' : isMeetingContent ? 'Meeting notes' : 'Note'}
+          </span>
         </div>
-        <div className="mt-3 grid gap-2">
-          {hasUnsavedChanges && <span role="status" className="text-xs text-muted-foreground">{draftStatus}</span>}
-          <details className="note-reading-actions">
-            <summary role="button" className="flex min-h-8 cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-ring [&::-webkit-details-marker]:hidden"><MoreHorizontal className="size-4" aria-hidden="true" />{zh ? '内容操作' : 'Content actions'}</summary>
-            <div className="note-reading-actions-body flex max-h-[30vh] flex-wrap items-center gap-1 overflow-y-auto border-t px-2 py-2">
-              {!pendingMeeting && <Button variant="ghost" size="sm" onClick={() => void handleCopyBody()}><Copy />{zh ? '复制正文' : 'Copy text'}</Button>}
-              <section aria-label={zh ? '版本与来源' : 'Versions and source'} className="flex flex-wrap items-center gap-1">
-                {id && <>
-                  {!pendingMeeting && <NoteVersions noteId={id} revision={currentNote?.updatedAt} currentContent={content} onRestore={(title, body) => { setLocalTitle(title); setContent(body); setWorkspaceMode('write'); }} />}
-                  <Button variant="ghost" size="sm" disabled={hasUnsavedChanges || saving} asChild><Link to={sourceFilesPath} state={{ returnTo: detailReturnTo }} aria-disabled={hasUnsavedChanges || saving || undefined} aria-describedby={hasUnsavedChanges || saving ? 'source-file-save-help' : undefined} tabIndex={hasUnsavedChanges || saving ? -1 : undefined} onClick={event => { if (hasUnsavedChanges || saving) event.preventDefault(); }}>{zh ? '查看原文件' : 'View original file'}</Link></Button>
-                </>}
-              </section>
-              {!pendingMeeting && <>
-                <ExportPanel title={currentNote?.title || localTitle} content={currentNote?.content || ''} version={`保存于 ${currentNote?.updatedAt || ''}`} transcript={transcriptEvidence ? renderTranscriptMarkdown(transcriptEvidence, transcriptTextMode) : undefined} />
-                <Button variant="outline" size="sm" disabled={hasUnsavedChanges || saving} onClick={() => { setSharePanelOpen(true); setShareMessage(''); setShareError(''); }}><Share2 />{zh ? '分享' : 'Share'}</Button>
-            {id && taskId && isMeetingContent && currentNote?.id === id && <RegenerateMeetingSummary noteId={id} taskId={taskId} workspace={currentNote.scope === 'team' && currentNote.teamId ? { scope: 'team', teamId: currentNote.teamId } : { scope: 'personal' }} returnTo={detailReturnTo} disabled={hasUnsavedChanges || saving} />}
-                {id && taskId && isMeetingContent && currentNote?.id === id && currentNote.scope === 'personal' && currentNote.generationClient === 'desktop' && <MeetingParticipantsEntry noteId={id} taskId={taskId} sourceRevision={currentNote.updatedAt} disabled={hasUnsavedChanges || saving} onConfirmed={() => setDeliveryRevision(value => value + 1)} />}
-              </>}
-              {sourceTaskPath && !pendingMeeting && <Button variant="ghost" size="sm" disabled={hasUnsavedChanges || saving} asChild><Link to={sourceTaskPath} aria-disabled={hasUnsavedChanges || saving || undefined} tabIndex={hasUnsavedChanges || saving ? -1 : undefined} onClick={event => { if (hasUnsavedChanges || saving) event.preventDefault(); }}>{zh ? '查看处理任务' : 'View processing task'}</Link></Button>}
-              {keyMoments.length > 0 && <Button variant="ghost" size="sm" onClick={() => setMomentsOpen(true)}><ListVideo />{zh ? '关键片段' : 'Key moments'}</Button>}
-              <Button ref={deleteButtonRef} variant="ghost" size="sm" disabled={saving} className="text-destructive" onClick={() => { setDeleteError(''); setDeleteOpen(true); }}><Trash2 />{zh ? '删除' : 'Delete'}</Button>
-              {(hasUnsavedChanges || saving) && <p id="source-file-save-help" className="w-full text-xs text-muted-foreground">{saving ? zh ? '正在保存修改，完成后可查看原文件。' : 'Saving changes. You can view the original file once saving finishes.' : zh ? '请先保存修改后查看原文件。' : 'Save your changes before viewing the original file.'}</p>}
-            </div>
-          </details>
+        <div role="group" aria-label={zh ? '主要内容操作' : 'Primary content actions'} className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          {!pendingMeeting && hasUnsavedChanges ? <Button onClick={() => void handleSave()} size="sm" disabled={saving || !localTitle.trim()} aria-label={saving ? copy.noteEditor.saving : copy.noteEditor.save}><Save className="size-4" />{saving ? copy.noteEditor.saving : copy.noteEditor.save}</Button> : !pendingMeeting ? <Button variant="outline" size="sm" onClick={() => { setNoteView('summary'); setWorkspaceMode(workspaceMode === 'preview' ? 'write' : 'preview'); }} disabled={saving}><Edit3 />{workspaceMode === 'preview' ? zh ? '编辑' : 'Edit' : zh ? '返回阅读' : 'Back to reading'}</Button> : null}
+          {!pendingMeeting && id && <FeishuDelivery disabled={hasUnsavedChanges || saving} noteId={id} title={currentNote?.title || localTitle} content={currentNote?.content || ''} onClose={() => setDeliveryRevision(value => value + 1)} />}
+        </div>
+      </div>
+      <header className="note-reading-header min-w-0 shrink-0 bg-card px-4 pt-3.5 sm:px-6 lg:px-8">
+        <div className="min-w-0">
+          {workspaceMode === 'preview' ? <NoteDetailTitle key={id} title={localTitle || copy.noteEditor.untitled} zh={zh} /> : <div className="grid min-w-0 gap-1.5"><Label htmlFor="note-detail-title">{zh ? isMeetingContent ? '会议名称' : '笔记标题' : isMeetingContent ? 'Meeting title' : 'Note title'}</Label><Input id="note-detail-title" type="text" value={localTitle} disabled={saving} onChange={event => setLocalTitle(event.target.value)} placeholder={copy.noteEditor.untitled} className="w-full min-w-0 text-base" /></div>}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <p>{[currentNote ? `${zh ? '已保存：' : 'Saved: '}${new Date(currentNote.createdAt).toLocaleString()}` : '', ['desktop', 'mobile', 'web'].includes(generationClient || '') ? noteOrigin(generationClient, zh) : '', workspaceBadge].filter(Boolean).join(' · ')}</p>
+            {hasUnsavedChanges && <span role="status" className="font-medium text-primary">{draftStatus}</span>}
+          </div>
         </div>
         {currentNote ? (
           <RecordingRetryBar
@@ -782,7 +763,7 @@ export function NoteEditor() {
           />
         ) : null}
       </header>
-      <div className="max-h-[24vh] shrink-0 overflow-y-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-h-[24vh] shrink-0 overflow-y-auto bg-card px-4 sm:px-6 lg:px-8">
         {pendingMeeting && currentNote && <MeetingTaskProgress note={currentNote} returnTo={detailReturnTo} zh={zh} hasUnsavedChanges={hasUnsavedChanges} onSaved={updated => {
           if (updated.id !== id) return;
           if (hasUnsavedChanges && owner) {
@@ -791,44 +772,70 @@ export function NoteEditor() {
           setCurrentNote(updated); setLocalTitle(updated.title); setContent(updated.content); setTaskId(updated.taskId || ''); setWorkspaceMode('preview');
         }} />}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 pt-2 sm:px-6 lg:px-8">
-        <ToggleGroup
-          type="single"
-          className="line-tabs"
-          value={noteView}
-          onValueChange={(value) => value && setNoteView(value as NoteView)}
-          data-testid="note-view-switcher"
-        >
-          <ToggleGroupItem value="summary">
-            {zh ? isMeetingContent ? "纪要" : "正文" : "Summary"}
-          </ToggleGroupItem>
-          {hasMediaTranscript && (
-            <ToggleGroupItem value="transcript">
-              {zh ? "逐字稿" : "Transcript"}
-            </ToggleGroupItem>
-          )}
-          <ToggleGroupItem value="chat">{zh ? "对话" : "Chat"}</ToggleGroupItem>
-        </ToggleGroup>
-        {!pendingMeeting && noteView === "summary" && (workspaceMode !== "preview" || hasUnsavedChanges) && (
+      <div className="shrink-0 border-b bg-card px-4 pt-1 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <ToggleGroup
             type="single"
-            value={workspaceMode}
-            onValueChange={(value) =>
-              value && setWorkspaceMode(value as WorkspaceMode)
-            }
-            aria-label={zh ? isMeetingContent ? "纪要阅读与编辑" : "正文阅读与编辑" : "Content reading and editing"}
+            className="line-tabs"
+            value={noteView}
+            onValueChange={(value) => value && setNoteView(value as NoteView)}
+            data-testid="note-view-switcher"
           >
-            <ToggleGroupItem value="preview">
-              <Eye />
-              {copy.common.preview}
+            <ToggleGroupItem value="summary">
+              {zh ? isMeetingContent ? "纪要" : "正文" : "Summary"}
             </ToggleGroupItem>
-            <ToggleGroupItem value="write">
-              <Edit3 />
-              {copy.common.edit}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="split">{splitLabel}</ToggleGroupItem>
+            {hasMediaTranscript && (
+              <ToggleGroupItem value="transcript">
+                {zh ? "逐字稿" : "Transcript"}
+              </ToggleGroupItem>
+            )}
+            <ToggleGroupItem value="chat">{zh ? "对话" : "Chat"}</ToggleGroupItem>
           </ToggleGroup>
-        )}
+          <div className="flex flex-wrap items-center gap-2 pb-1">
+            {!pendingMeeting && noteView === "summary" && (workspaceMode !== "preview" || hasUnsavedChanges) && (
+              <ToggleGroup
+                type="single"
+                value={workspaceMode}
+                onValueChange={(value) =>
+                  value && setWorkspaceMode(value as WorkspaceMode)
+                }
+                aria-label={zh ? isMeetingContent ? "纪要阅读与编辑" : "正文阅读与编辑" : "Content reading and editing"}
+              >
+                <ToggleGroupItem value="preview">
+                  <Eye />
+                  {copy.common.preview}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="write">
+                  <Edit3 />
+                  {copy.common.edit}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="split">{splitLabel}</ToggleGroupItem>
+              </ToggleGroup>
+            )}
+            <details className="note-reading-actions">
+              <summary role="button" className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-md border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground focus-visible:outline focus-visible:outline-ring [&::-webkit-details-marker]:hidden"><MoreHorizontal className="size-3.5" aria-hidden="true" />{zh ? '内容操作' : 'Content actions'}</summary>
+              <div className="note-reading-actions-body mt-2 flex max-h-[30vh] flex-wrap items-center gap-1 overflow-y-auto rounded-lg border bg-muted/30 p-2">
+                {!pendingMeeting && <Button variant="ghost" size="sm" onClick={() => void handleCopyBody()}><Copy />{zh ? '复制正文' : 'Copy text'}</Button>}
+                <section aria-label={zh ? '版本与来源' : 'Versions and source'} className="flex flex-wrap items-center gap-1">
+                  {id && <>
+                    {!pendingMeeting && <NoteVersions noteId={id} revision={currentNote?.updatedAt} currentContent={content} onRestore={(title, body) => { setLocalTitle(title); setContent(body); setWorkspaceMode('write'); }} />}
+                    <Button variant="ghost" size="sm" disabled={hasUnsavedChanges || saving} asChild><Link to={sourceFilesPath} state={{ returnTo: detailReturnTo }} aria-disabled={hasUnsavedChanges || saving || undefined} aria-describedby={hasUnsavedChanges || saving ? 'source-file-save-help' : undefined} tabIndex={hasUnsavedChanges || saving ? -1 : undefined} onClick={event => { if (hasUnsavedChanges || saving) event.preventDefault(); }}>{zh ? '查看原文件' : 'View original file'}</Link></Button>
+                  </>}
+                </section>
+                {!pendingMeeting && <>
+                  <ExportPanel title={currentNote?.title || localTitle} content={currentNote?.content || ''} version={`保存于 ${currentNote?.updatedAt || ''}`} transcript={transcriptEvidence ? renderTranscriptMarkdown(transcriptEvidence, transcriptTextMode) : undefined} />
+                  <Button variant="outline" size="sm" disabled={hasUnsavedChanges || saving} onClick={() => { setSharePanelOpen(true); setShareMessage(''); setShareError(''); }}><Share2 />{zh ? '分享' : 'Share'}</Button>
+                  {id && taskId && isMeetingContent && currentNote?.id === id && <RegenerateMeetingSummary noteId={id} taskId={taskId} workspace={currentNote.scope === 'team' && currentNote.teamId ? { scope: 'team', teamId: currentNote.teamId } : { scope: 'personal' }} returnTo={detailReturnTo} disabled={hasUnsavedChanges || saving} />}
+                  {id && taskId && isMeetingContent && currentNote?.id === id && currentNote.scope === 'personal' && currentNote.generationClient === 'desktop' && <MeetingParticipantsEntry noteId={id} taskId={taskId} sourceRevision={currentNote.updatedAt} disabled={hasUnsavedChanges || saving} onConfirmed={() => setDeliveryRevision(value => value + 1)} />}
+                </>}
+                {sourceTaskPath && !pendingMeeting && <Button variant="ghost" size="sm" disabled={hasUnsavedChanges || saving} asChild><Link to={sourceTaskPath} aria-disabled={hasUnsavedChanges || saving || undefined} tabIndex={hasUnsavedChanges || saving ? -1 : undefined} onClick={event => { if (hasUnsavedChanges || saving) event.preventDefault(); }}>{zh ? '查看处理任务' : 'View processing task'}</Link></Button>}
+                {keyMoments.length > 0 && <Button variant="ghost" size="sm" onClick={() => setMomentsOpen(true)}><ListVideo />{zh ? '关键片段' : 'Key moments'}</Button>}
+                <Button ref={deleteButtonRef} variant="ghost" size="sm" disabled={saving} className="text-destructive" onClick={() => { setDeleteError(''); setDeleteOpen(true); }}><Trash2 />{zh ? '删除' : 'Delete'}</Button>
+                {(hasUnsavedChanges || saving) && <p id="source-file-save-help" className="w-full text-xs text-muted-foreground">{saving ? zh ? '正在保存修改，完成后可查看原文件。' : 'Saving changes. You can view the original file once saving finishes.' : zh ? '请先保存修改后查看原文件。' : 'Save your changes before viewing the original file.'}</p>}
+              </div>
+            </details>
+          </div>
+        </div>
       </div>
 
       <AlertDialog
@@ -1147,20 +1154,20 @@ export function NoteEditor() {
         {id && isAudioNote && isMeetingContent && (
           <aside
             aria-label={zh ? "原录音" : "Original recording"}
-            className="flex min-w-0 shrink-0 flex-col gap-4 border-b bg-card p-4 lg:order-first lg:w-60 lg:border-b-0 lg:border-r lg:p-6 xl:w-64"
+            className="flex min-w-0 shrink-0 flex-col gap-3.5 border-b bg-card/60 p-4 lg:order-first lg:w-56 lg:border-b-0 lg:border-r lg:p-4 xl:w-60"
           >
-            <div>
-              <p className="text-xs text-muted-foreground">
+            <div className="rounded-xl border bg-card p-3.5 shadow-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {zh ? "原录音" : "Original recording"}
               </p>
-              <div className="my-5">
+              <div className="my-3">
                 <RecordingWaveform
                   key={id}
                   noteId={id}
                   onSeek={jumpToTimestamp}
                 />
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="text-xs leading-5 text-muted-foreground">
                 {zh
                   ? "点击纪要或逐字稿中的时间点，回听对应讨论。"
                   : "Select timestamps to replay the discussion."}

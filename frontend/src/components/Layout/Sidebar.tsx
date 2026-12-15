@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronDown, ChevronsUpDown, Search, FileText, ListTodo, LogOut, Mic2, Settings2, Plug } from 'lucide-react'
+import { ChevronLeft, ChevronDown, ChevronsUpDown, Search, FileText, Activity, LogOut, Mic2, Settings2 } from 'lucide-react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import packageJson from '../../../package.json'
 import { useI18n } from '@/lib/i18n'
@@ -51,10 +51,8 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
     || location.pathname === '/generate' && new URLSearchParams(location.search).get('meeting') === '1'
     || !!noteId && (noteSourceType ? noteSourceType.startsWith('meeting_') : returnTo?.split(/[?#]/)[0] === '/meetings')
   const navigation = [
-    { id: 'meetings', path: '/meetings', icon: Mic2, label: zh ? '会议' : 'Meetings', active: meetingContext, children: [] },
-    { id: 'notes', path: '/notes', icon: FileText, label: zh ? '笔记' : 'Notes', active: !meetingContext && (location.pathname === '/' || /^\/(notes|note|workspace|generate|write|archive|projects)(\/|$)/.test(location.pathname)), children: [] },
-    { id: 'tasks', path: '/tasks', icon: ListTodo, label: zh ? '任务' : 'Tasks', active: location.pathname === '/tasks', children: [] },
-    { id: 'plugins', path: '/settings/feishu', icon: Plug, label: zh ? '飞书' : 'Feishu', active: location.pathname === '/connections' || /^\/settings\/(feishu|mcp)/.test(location.pathname), children: [] as { path: string; label: string }[] },
+    { id: 'meetings', path: '/meetings', icon: Mic2, label: zh ? '会议' : 'Meetings', active: meetingContext, children: [] as { path: string; label: string }[] },
+    { id: 'notes', path: '/notes', icon: FileText, label: zh ? '笔记' : 'Notes', active: !meetingContext && (location.pathname === '/' || /^\/(notes|note|workspace|generate|write|archive|projects)(\/|$)/.test(location.pathname)), children: [] as { path: string; label: string }[] },
   ]
   const selected = (path: string) => path.includes('?')
     ? location.pathname === path.split('?')[0] && (new URLSearchParams(location.search).get('type') || 'all') === new URLSearchParams(path.split('?')[1]).get('type')
@@ -100,12 +98,19 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
         </ul></nav>
       </SidebarContent>
       <SidebarFooter className="workspace-account-region">
-
+        <Tooltip><TooltipTrigger asChild>
+          <NavLink to="/tasks" onClick={closeMobile} aria-label={zh ? '处理记录' : 'Activity'} aria-describedby="vinote-task-activity"
+            className={cn('workspace-nav-item workspace-settings-link', location.pathname === '/tasks' && 'is-selected')}>
+            <span className="workspace-nav-icon relative"><Activity aria-hidden="true" />{collapsed && <ActiveTaskBadge owner={user?.id} compact zh={zh} />}</span>
+            {!collapsed && <span className="workspace-nav-copy"><span>{zh ? '处理记录' : 'Activity'}</span><small>{zh ? '生成与发布进度' : 'Processing & delivery'}</small></span>}
+            {!collapsed && <ActiveTaskBadge owner={user?.id} zh={zh} />}
+          </NavLink>
+        </TooltipTrigger>{collapsed && <TooltipContent side="right">{zh ? '处理记录' : 'Activity'}</TooltipContent>}</Tooltip>
         <Tooltip><TooltipTrigger asChild>
           <NavLink to={settingsPath} onClick={closeMobile} aria-label={zh ? '设置' : 'Settings'}
-            className={cn('workspace-nav-item workspace-settings-link', (location.pathname === '/settings' || /^\/settings\/(storage|sync)/.test(location.pathname) || location.pathname === '/team') && 'is-selected')}>
+            className={cn('workspace-nav-item workspace-settings-link', (location.pathname === '/settings' || location.pathname === '/connections' || /^\/settings\/(storage|sync|feishu|mcp)/.test(location.pathname) || location.pathname === '/team') && 'is-selected')}>
             <span className="workspace-nav-icon"><Settings2 aria-hidden="true" /></span>
-            {!collapsed && <span className="workspace-nav-copy"><span>{zh ? '设置' : 'Settings'}</span><small>{zh ? '模型、录制与数据' : 'Preferences & data'}</small></span>}
+            {!collapsed && <span className="workspace-nav-copy"><span>{zh ? '设置' : 'Settings'}</span><small>{zh ? '飞书、模型与存储' : 'Feishu, models & data'}</small></span>}
           </NavLink>
         </TooltipTrigger>{collapsed && <TooltipContent side="right">{zh ? '设置' : 'Settings'}</TooltipContent>}</Tooltip>
         <DropdownMenu><DropdownMenuTrigger asChild>
@@ -118,7 +123,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
           <DropdownMenuGroup>
             <DropdownMenuItem onClick={() => { closeMobile(); requestPageNavigation(accountSettingsPath, navigate) }}><Settings2 />账号与个人资料</DropdownMenuItem>
             <DropdownMenuItem onClick={() => { setError(''); setLogout(true) }}><LogOut />退出此设备</DropdownMenuItem>
-          </DropdownMenuGroup><DropdownMenuSeparator /><DropdownMenuLabel className="text-xs font-normal text-muted-foreground">VINote v{packageJson.version}</DropdownMenuLabel>
+          </DropdownMenuGroup><DropdownMenuSeparator /><DropdownMenuItem onClick={() => { closeMobile(); requestPageNavigation('/settings?tab=about', navigate) }}>检查更新 · v{packageJson.version}</DropdownMenuItem>
         </DropdownMenuContent></DropdownMenu>
       </SidebarFooter>
     </SidebarFrame>

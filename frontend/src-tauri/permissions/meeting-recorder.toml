@@ -15,4 +15,7 @@ commands.allow = [
   "show_main_window",
   "set_recorder_window_layout",
   "set_recorder_window_size",
+  "system_audio_capabilities",
+  "start_system_audio_capture",
+  "stop_system_audio_capture",
 ]
