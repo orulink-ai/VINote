@@ -2,7 +2,7 @@ import { feishuVerificationUnavailable, feishuVerificationMessage } from '@/lib/
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { feishuSettingsReturn, takeFeishuDeliveryReturn } from '@/lib/feishuDeliveryReturn';
-import { Send } from "lucide-react";
+import { Check, CheckCircle2, Copy, ExternalLink, Send } from "lucide-react";
 import { createConnectorPluginStore, type ConnectorPluginState } from '@/lib/connectorPlugins';
 import { feishuFormattingMessage } from '@/lib/feishuFormatting';
 import { useAuthStore } from "@/stores/authStore";
@@ -110,6 +110,7 @@ export function FeishuDelivery({
     if (result.reopen) setOpen(true);
   }, [location.pathname, location.search, location.hash, owner, noteId, disabled, navigate]);
   const [job, setJob] = useState<Delivery | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const jobRef = useRef<Delivery | null>(null);
   const rememberJob = (value: Delivery | null) => { jobRef.current = value; setJob(value); };
   const [preferences, setPreferences] = useState<FeishuStatus | null>(null);
@@ -511,12 +512,17 @@ export function FeishuDelivery({
         }}
       >
         <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
-          <DialogHeader className="shrink-0 pr-8">
-            <DialogTitle>发布到飞书</DialogTitle>
-            <DialogDescription>
-              {preferences?.connected && !preferences.expired ? `已连接 · ${preferences.name || "飞书账号"}` : "创建文档，可同时发送通知。"}
-            </DialogDescription>
-          <Button className="h-auto w-fit p-0 text-xs" variant="link" disabled={busy || loading || !owner} onClick={() => {
+          <DialogHeader className="shrink-0 border-b pb-3 pr-8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <DialogTitle>发布到飞书</DialogTitle>
+                {preferences?.connected && !preferences.expired && (
+                  <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300">
+                    已连接 · {preferences.name || "飞书账号"}
+                  </Badge>
+                )}
+              </div>
+              <Button className="h-auto w-fit p-0 text-xs text-muted-foreground hover:text-primary" variant="link" disabled={busy || loading || !owner} onClick={() => {
                 try {
                   if (!owner) return;
                   const target = feishuSettingsReturn(location.pathname + location.search + location.hash, owner, noteId, receiptRef.current?.operationId);
@@ -524,8 +530,12 @@ export function FeishuDelivery({
                   navigate(target);
                 } catch (cause) { setError((cause as Error).message); }
               }}>管理飞书连接</Button>
+            </div>
+            <DialogDescription className="text-xs">
+              {preferences?.connected && !preferences.expired ? "确认发布位置与通知对象后，将创建飞书云文档。" : "创建文档，可同时发送通知。"}
+            </DialogDescription>
           </DialogHeader>
-          <div className="flex min-h-0 flex-col gap-5 overflow-y-auto">
+          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto py-1">
           {error && (
             <ErrorState
               error={error}
@@ -565,57 +575,69 @@ export function FeishuDelivery({
             </Alert>
           )}
           {job && (
-            <section className="flex flex-col gap-3 border-t pt-4">
-              <h2 className="font-medium">{job.status === "completed" ? "文档已创建" : "发布结果"}</h2>
-              <Badge
-                variant={job.status === "failed" ? "destructive" : "secondary"}
-                className="w-fit"
-              >
-                {phases[job.phase || ""] ||
-                  (job.status === "completed"
-                    ? "完成"
-                    : job.status === "failed"
-                      ? "需处理"
-                      : "处理中")}
-              </Badge>
-              <p className="text-sm">
-                文档：
-                {job.document_url
-                  ? "已创建，可打开核验"
-                  : job.needs_document_recovery
-                    ? "创建结果未知"
-                    : "尚未确认创建"}
-              </p>
-              <p className="text-sm">
-                权限：
-                {job.permission?.status === "verified"
-                  ? "已核验"
-                  : job.permission?.status === "failed"
-                    ? "未通过核验"
-                    : job.permission?.status === "legacy_unverified"
-                      ? "旧记录未核验"
-                      : "尚未确认"}
-              </p>
-              <p role="status" className="text-xs text-muted-foreground">{feishuFormattingMessage(job.formatting, job.status)}</p>
-              {job.permission?.note && <p className="text-xs text-muted-foreground">{job.permission.note}</p>}
-              {job.version_id && (
-                <p className="text-xs text-muted-foreground">
-                  已发布此版本，历史文档保留。
-                </p>
-              )}
-              {job.document_url && (
-                <Button
-                  variant="link"
-                  className="w-fit px-0"
-                  onClick={() =>
-                    void openExternal(job.document_url).catch((cause) =>
-                      setError(cause.message),
-                    )
-                  }
+            <section className={job.status === "completed" ? "flex flex-col gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4" : "flex flex-col gap-3 rounded-xl border bg-muted/20 p-4"}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {job.status === "completed" && <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />}
+                  <h2 className="text-sm font-semibold">{job.status === "completed" ? "已发布到飞书" : "发布状态"}</h2>
+                </div>
+                <Badge
+                  variant={job.status === "failed" ? "destructive" : "secondary"}
+                  className={job.status === "completed" ? "w-fit bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300" : "w-fit"}
                 >
-                  查看文档链接
-                </Button>
+                  {phases[job.phase || ""] ||
+                    (job.status === "completed"
+                      ? "已完成"
+                      : job.status === "failed"
+                        ? "需处理"
+                        : "处理中")}
+                </Badge>
+              </div>
+              {job.document_url && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      void openExternal(job.document_url).catch((cause) =>
+                        setError(cause.message),
+                      )
+                    }
+                  >
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                    查看文档链接
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(job.document_url).then(() => {
+                        setCopiedUrl(true);
+                        setTimeout(() => setCopiedUrl(false), 2000);
+                      }).catch(() => {});
+                    }}
+                  >
+                    {copiedUrl ? <Check className="size-3.5 text-emerald-600" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+                    {copiedUrl ? "已复制链接" : "复制链接"}
+                  </Button>
+                </div>
               )}
+              <details open={job.status !== "completed"} className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
+                  {job.status === "completed" ? "查看权限与通知详情" : "发布详情"}
+                </summary>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  <p className="text-xs">
+                    文档：{job.document_url ? "已创建，可打开核验" : job.needs_document_recovery ? "创建结果未知" : "尚未确认创建"}
+                  </p>
+                  <p className="text-xs">
+                    权限：{job.permission?.status === "verified" ? "已核验" : job.permission?.status === "failed" ? "未通过核验" : job.permission?.status === "legacy_unverified" ? "旧记录未核验" : "尚未确认"}
+                  </p>
+                  <p role="status" className="text-xs text-muted-foreground">{feishuFormattingMessage(job.formatting, job.status)}</p>
+                  {job.permission?.note && <p className="text-xs text-muted-foreground">{job.permission.note}</p>}
+                  {job.version_id && <p className="text-xs text-muted-foreground">已发布此版本，历史文档保留。</p>}
+                </div>
+              </details>
               {job.error && <ErrorState error={job.error} />}
               {isTauriRuntime() && (job.status === 'failed' || job.phase === 'unknown') && <FeishuMeetingContainerRecovery
                 key={job.id} deliveryId={job.id} onRecovered={() => { void refresh(); }} />}
@@ -652,9 +674,9 @@ export function FeishuDelivery({
           {frozen && <p className="text-xs text-muted-foreground">此次发布的内容、位置与收件人已固定。</p>}
           <details open={!frozen}>
           <summary className={frozen ? "cursor-pointer text-sm font-medium" : "hidden"}>发布内容与选择</summary>
-          <div className="mt-4 flex flex-col gap-5">
-          <section className="flex flex-col gap-2 border-b pb-4">
-            <h2 className="font-medium break-words">{snapshot.title}</h2>
+          <div className="mt-2 flex flex-col gap-3.5">
+          <section className="flex flex-col gap-2 rounded-xl border bg-muted/20 p-4">
+            <h2 className="text-sm font-semibold break-words">{snapshot.title}</h2>
             {(snapshot.versionId || snapshot.revisionId || frozen) && <p className="text-xs text-muted-foreground">
               {snapshot.versionId && !snapshot.versionId.startsWith('__vinote:current:')
                 ? '此次发布固定历史版本'
@@ -662,8 +684,8 @@ export function FeishuDelivery({
               {snapshot.revisionId ? ` · 保存修订 ${snapshot.revisionId}` : ' · 已确认正文快照'}
             </p>}
             <details>
-              <summary className="cursor-pointer text-sm">预览发布正文</summary>
-              <div className="max-h-64 overflow-auto py-3">
+              <summary className="cursor-pointer text-xs font-medium text-primary hover:underline">预览发布正文</summary>
+              <div className="mt-2 max-h-60 overflow-auto rounded-lg border bg-background p-3">
                 <MarkdownContent
                   content={snapshot.content}
                   className="prose prose-sm max-w-none break-words dark:prose-invert"
@@ -671,7 +693,7 @@ export function FeishuDelivery({
               </div>
             </details>
           </section>
-          <section className="flex flex-col gap-3 border-b pb-4">
+          <section className="flex flex-col gap-2.5 rounded-xl border bg-card p-4">
             <FeishuDestinationPicker
               key={JSON.stringify([owner, noteId, connectionKey])}
               connectionKey={connectionKey}
@@ -686,12 +708,12 @@ export function FeishuDelivery({
               {destination.kind === "personal" ? "关闭链接及组织外分享。" : "沿用目标位置的访问权限。"}
             </p>
           </section>
-          <details open={showRecipients} onToggle={event => {
+          <details className="rounded-xl border bg-card p-4" open={showRecipients} onToggle={event => {
             const expanded = event.currentTarget.open;
             setShowRecipients(expanded);
             if (expanded && !groupAttempted.current && !selectionDisabled) void loadGroups();
           }}>
-          <summary className="cursor-pointer break-words text-sm font-medium">{recipientSummary ? `通知 · ${recipientSummary}` : '通知（可选）'}</summary>
+          <summary className="cursor-pointer break-words text-sm font-semibold">{recipientSummary ? `通知 · ${recipientSummary}` : '通知（可选）'}</summary>
           <FieldSet className="mt-4" hidden={!showRecipients}
             disabled={selectionDisabled}
           >

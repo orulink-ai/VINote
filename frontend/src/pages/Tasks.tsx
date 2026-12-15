@@ -229,8 +229,8 @@ function TasksPage({ owner }: { owner?: string }) {
     <div className="workspace-page tasks-page">
       {params.get('returnTo') && <PageReturn to={resolvePageParent(params.get("returnTo"))} label={pageParentLabel(resolvePageParent(params.get("returnTo")))} />}
       <PageHeading
-        title="任务"
-        description="查看生成进度、打开结果或处理失败任务。"
+        title="处理记录"
+        description="查看内容生成进度、失败待恢复任务与飞书发布记录。"
         actions={
           <Button
             variant="outline"
@@ -339,6 +339,9 @@ function TasksPage({ owner }: { owner?: string }) {
               </Button>
             </article>
           )})}
+          {shownSavedTasks.length > 0 && (shownImports.length > 0 || shownRecordings.length > 0) && (
+            <p className="pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">已完成历史</p>
+          )}
           {shownSavedTasks.map(note => <article key={`saved:${note.id}`} className="task-row relative grid min-w-0 gap-2 border-b py-4 lg:pr-64">
             <h2 className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{note.title}</h2>
             <p className="task-description text-sm text-muted-foreground">笔记已保存，可直接打开。</p>

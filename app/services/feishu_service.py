@@ -1895,7 +1895,7 @@ class FeishuService:
         with session_scope() as db:
             metadata = db.get(FeishuDeliveryDestinationDB, job.id)
             snapshot = json.loads(metadata.snapshot) if metadata else {}
-        content = document_card(job.title, snapshot.get("destination", {}), job.document_url)
+        content = document_card(job.title, snapshot.get("destination", {}), job.document_url, markdown=job.content)
         result = self.request("POST", "im/v1/messages", token=self.bot_token(),
             params={"receive_id_type": "chat_id" if target.startswith("oc_") else "open_id"},
             body={"receive_id": target, "msg_type": "interactive", "content": json.dumps(content),

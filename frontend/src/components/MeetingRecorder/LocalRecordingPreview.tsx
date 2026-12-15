@@ -5,7 +5,7 @@ import { useMeetingDisplay } from '@/hooks/useMeetingDisplay'
 import { calendarDay } from '@/lib/contentDates'
 import { TranscriptionProgress } from './TranscriptionProgress'
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Download, FileText, Play, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
+import { CheckCircle2, Download, FileText, Maximize2, Pause, Play, RotateCcw, Sparkles, Trash2, Volume2, VolumeX } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,208 @@ import { readRuntimeConfig } from '@/lib/runtimeConfig'
 
 interface LocalRecordingPreviewProps { recording: PendingMeeting; onDeleted: () => void; onOpenNote?: (noteId: string) => void; confirmOnOpen?: boolean; onRecordingUpdated?: (recording: PendingMeeting) => void }
 const stageCopy: Record<PendingMeeting['processingStatus'], string> = { idle: '尚未生成纪要', queued: '等待处理', preparing_media: '准备和校验媒体', transcribing: '云端转写完整音频', diarizing: '区分说话人', parallel_analysis: '转写与说话人分析同时进行', aligning: '对齐逐字稿', analyzing_video: '整理共享画面与发言资料', generating: '生成并校验纪要', saving_result: '保存结果', completed: '纪要已完成', failed: '处理失败' }
+
+function formatClock(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
+  const total = Math.floor(seconds)
+  const mins = Math.floor(total / 60)
+  const secs = total % 60
+  return `${mins}:${String(secs).padStart(2, '0')}`
+}
+
+function LocalMediaPlayer({
+  src,
+  isVideo,
+  fallbackDuration,
+  label,
+  onError,
+}: {
+  src: string
+  isVideo: boolean
+  fallbackDuration?: number
+  label: string
+  onError: () => void
+}) {
+  const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(() =>
+    fallbackDuration && Number.isFinite(fallbackDuration) && fallbackDuration > 0 ? fallbackDuration : 0,
+  )
+  const resolvingDuration = useRef(false)
+
+  useEffect(() => {
+    setPlaying(false)
+    setCurrentTime(0)
+    setDuration(fallbackDuration && Number.isFinite(fallbackDuration) && fallbackDuration > 0 ? fallbackDuration : 0)
+    resolvingDuration.current = false
+  }, [src, fallbackDuration])
+
+  const handleLoadedMetadata = () => {
+    const el = mediaRef.current
+    if (!el) return
+    if (Number.isFinite(el.duration) && el.duration > 0) {
+      setDuration(el.duration)
+      return
+    }
+    // Chromium MediaRecorder WebM blobs omit Matroska Duration/Cues; seeking
+    // once to a huge offset forces Chromium to index clusters and compute duration.
+    if (!resolvingDuration.current) {
+      resolvingDuration.current = true
+      try {
+        el.currentTime = 1e101
+      } catch {
+        resolvingDuration.current = false
+      }
+    }
+  }
+
+  const handleTimeUpdate = () => {
+    const el = mediaRef.current
+    if (!el) return
+    if (resolvingDuration.current) {
+      resolvingDuration.current = false
+      if (Number.isFinite(el.duration) && el.duration > 0) {
+        setDuration(el.duration)
+      }
+      try {
+        el.currentTime = 0
+      } catch {
+        // ignore
+      }
+      setCurrentTime(0)
+      return
+    }
+    setCurrentTime(el.currentTime || 0)
+    if (Number.isFinite(el.duration) && el.duration > 0) {
+      setDuration(el.duration)
+    }
+  }
+
+  const handleDurationChange = () => {
+    const el = mediaRef.current
+    if (el && Number.isFinite(el.duration) && el.duration > 0) {
+      setDuration(el.duration)
+    }
+  }
+
+  const togglePlay = () => {
+    const el = mediaRef.current
+    if (!el) return
+    if (el.paused) {
+      void el.play().catch(() => undefined)
+    } else {
+      el.pause()
+    }
+  }
+
+  const toggleMute = () => {
+    const el = mediaRef.current
+    if (!el) return
+    el.muted = !el.muted
+    setMuted(el.muted)
+  }
+
+  const handleSeek = (next: number) => {
+    const el = mediaRef.current
+    if (!el || !Number.isFinite(next)) return
+    el.currentTime = next
+    setCurrentTime(next)
+  }
+
+  const toggleFullscreen = () => {
+    const el = mediaRef.current
+    if (el && 'requestFullscreen' in el && typeof el.requestFullscreen === 'function') {
+      void el.requestFullscreen().catch(() => undefined)
+    }
+  }
+
+  const effectiveDuration = Math.max(duration, currentTime, 0.1)
+  const progressPct = Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100))
+
+  return (
+    <div className="overflow-hidden rounded-xl border bg-slate-950 shadow-sm">
+      {isVideo ? (
+        <video
+          ref={node => { mediaRef.current = node }}
+          src={src}
+          preload="metadata"
+          playsInline
+          aria-label={label}
+          onClick={togglePlay}
+          onLoadedMetadata={handleLoadedMetadata}
+          onDurationChange={handleDurationChange}
+          onTimeUpdate={handleTimeUpdate}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onError={onError}
+          className="max-h-64 w-full cursor-pointer bg-black object-contain"
+        />
+      ) : (
+        <audio
+          ref={node => { mediaRef.current = node }}
+          src={src}
+          preload="metadata"
+          aria-label={label}
+          onLoadedMetadata={handleLoadedMetadata}
+          onDurationChange={handleDurationChange}
+          onTimeUpdate={handleTimeUpdate}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onError={onError}
+          className="hidden"
+        />
+      )}
+      <div className="flex items-center gap-2.5 bg-slate-950/95 px-3 py-2.5 text-white">
+        <button
+          type="button"
+          onClick={togglePlay}
+          aria-label={playing ? '暂停' : '播放'}
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+        >
+          {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5 translate-x-[1px]" />}
+        </button>
+        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/80">
+          {formatClock(currentTime)} / {formatClock(duration)}
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={effectiveDuration}
+          step={0.1}
+          value={Math.min(currentTime, effectiveDuration)}
+          aria-label="播放进度"
+          onChange={event => handleSeek(Number(event.target.value))}
+          style={{
+            background: `linear-gradient(to right, hsl(var(--primary)) ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
+          }}
+          className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full accent-primary"
+        />
+        <button
+          type="button"
+          onClick={toggleMute}
+          aria-label={muted ? '取消静音' : '静音'}
+          className="grid size-7 shrink-0 place-items-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          {muted ? <VolumeX className="size-3.5" /> : <Volume2 className="size-3.5" />}
+        </button>
+        {isVideo && (
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label="全屏播放"
+            className="grid size-7 shrink-0 place-items-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <Maximize2 className="size-3.5" />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 
 export function LocalRecordingPreview({ recording, onOpenNote, confirmOnOpen = false, onRecordingUpdated }: LocalRecordingPreviewProps) {
   const { locale } = useI18n(); const zh = locale.startsWith('zh')
@@ -140,12 +342,35 @@ export function LocalRecordingPreview({ recording, onOpenNote, confirmOnOpen = f
   }
   const statusText = zh ? (generating && ['idle', 'failed'].includes(recording.processingStatus) ? '正在处理会议资料' : stageCopy[recording.processingStatus]) : recording.processingStatus.replace(/_/g, ' ')
 
-  return <article className="flex min-w-0 flex-col gap-3">
-    {expanded ? <div className="border-y bg-muted/20 py-3">{url ? isVideo ? <video src={url} controls preload="metadata" onError={playbackFailed} aria-label={zh ? '录屏回放' : 'Recording playback'} className="max-h-72 w-full rounded-md bg-black" /> : <audio src={url} controls preload="metadata" onError={playbackFailed} aria-label={zh ? '录音回放' : 'Recording playback'} className="w-full" /> : <button type="button" disabled={loading} onClick={() => void load(false)} className="flex min-h-32 w-full flex-col items-center justify-center rounded-md border border-dashed bg-background text-sm text-muted-foreground"><Play className="mb-2 size-5" />{loading ? (zh ? '正在读取文件…' : 'Loading file…') : (zh ? '重新加载并回放' : 'Reload and play')}</button>}</div> : null}
-    <div className="flex flex-col gap-3"><div className="py-2"><div className="flex items-start gap-3">{recording.processingStatus === 'completed' ? <CheckCircle2 className="mt-0.5 size-5 text-emerald-600" /> : <FileText className="mt-0.5 size-5 text-muted-foreground" />}<div className="min-w-0 flex-1"><p className="text-sm font-medium">{statusText}</p>{(processing || recording.processingStatus !== 'idle') && <p className="mt-1 text-xs leading-5 text-muted-foreground">{recording.processingStatus === 'failed' ? (zh ? '原录制与已有处理结果已保留。' : 'Original recording and existing results are preserved.') : processing ? (zh ? '后台处理中，录制控制已经退出。' : 'Processing in the background; capture controls are closed.') : recording.processingStatus === 'completed' ? (zh ? isVideo ? '在详情中查看逐字稿、画面证据和纪要。' : '在详情中查看逐字稿和纪要。' : isVideo ? 'Open transcript, visual evidence and notes.' : 'Open transcript and notes.') : null}</p>}</div></div></div>
+  return <article className="flex min-w-0 flex-col gap-4">
+    {expanded ? (
+      url ? (
+        <LocalMediaPlayer
+          src={url}
+          isVideo={isVideo}
+          fallbackDuration={recording.elapsedSeconds}
+          label={isVideo ? (zh ? '录屏回放' : 'Recording playback') : (zh ? '录音回放' : 'Recording playback')}
+          onError={playbackFailed}
+        />
+      ) : (
+        <button type="button" disabled={loading} onClick={() => void load(false)} className="flex min-h-32 w-full flex-col items-center justify-center rounded-xl border border-dashed bg-muted/25 text-sm text-muted-foreground transition-colors hover:bg-muted/40"><Play className="mb-2 size-5" />{loading ? (zh ? '正在读取文件…' : 'Loading file…') : (zh ? '重新加载并回放' : 'Reload and play')}</button>
+      )
+    ) : null}
+    <div className="flex flex-col gap-3.5">
+      <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/30 p-3.5">
+        <div className="flex min-w-0 items-start gap-2.5">
+          {recording.processingStatus === 'completed' ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" /> : <FileText className="mt-0.5 size-4 shrink-0 text-primary" />}
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">{statusText}</p>
+            {(processing || recording.processingStatus !== 'idle') && <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{recording.processingStatus === 'failed' ? (zh ? '原录制与已有处理结果已保留。' : 'Original recording and existing results are preserved.') : processing ? (zh ? '后台处理中，录制控制已经退出。' : 'Processing in the background; capture controls are closed.') : recording.processingStatus === 'completed' ? (zh ? isVideo ? '在详情中查看逐字稿、画面证据和纪要。' : '在详情中查看逐字稿和纪要。' : isVideo ? 'Open transcript, visual evidence and notes.' : 'Open transcript and notes.') : null}</p>}
+          </div>
+        </div>
+        <div className="shrink-0">
+          <MeetingDisplayEditor sourceKey={displayKey} recording={recording} title={(displayInfo ? displayInfo.title : recording.displayTitle || (recording.titleEdited ? recording.options.title : '')) || ''} date={(displayInfo ? displayInfo.meeting_date : recording.displayDate) || calendarDay(recording.startedAt)} onSaved={() => { void getPendingMeeting(recording.id).then(updated => { if (updated && updated.ownerId === useAuthStore.getState().user?.id) { setRenamedTitle(updated.displayTitle || ''); onRecordingUpdated?.(updated); } }); }} />
+        </div>
+      </div>
       {recording.processingStatus === 'transcribing' ? <TranscriptionProgress processedSeconds={recording.processedSeconds} totalSeconds={recording.totalSeconds} etaSeconds={recording.etaSeconds} zh={zh} /> : null}
-      <MeetingDisplayEditor sourceKey={displayKey} recording={recording} title={(displayInfo ? displayInfo.title : recording.displayTitle || (recording.titleEdited ? recording.options.title : '')) || ''} date={(displayInfo ? displayInfo.meeting_date : recording.displayDate) || calendarDay(recording.startedAt)} onSaved={() => { void getPendingMeeting(recording.id).then(updated => { if (updated && updated.ownerId === useAuthStore.getState().user?.id) { setRenamedTitle(updated.displayTitle || ''); onRecordingUpdated?.(updated); } }); }} />
-      {recording.generationOperation && <details className="text-xs leading-5 text-muted-foreground"><summary className="cursor-pointer py-1">{zh ? '本次处理模型' : 'Processing models'}</summary><p className="mt-1 [overflow-wrap:anywhere]">{zh ? '语音转写：' : 'Transcription: '}{recording.generationOperation.selection.asrLabel}<br />{zh ? '总结：' : 'Summary: '}{recording.generationOperation.selection.llmLabel}</p></details>}
+      {recording.generationOperation && <details className="rounded-lg border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground"><summary className="cursor-pointer font-medium text-foreground">{zh ? '本次处理模型' : 'Processing models'}</summary><p className="mt-1.5 [overflow-wrap:anywhere]">{zh ? '语音转写：' : 'Transcription: '}{recording.generationOperation.selection.asrLabel}<br />{zh ? '总结：' : 'Summary: '}{recording.generationOperation.selection.llmLabel}</p></details>}
       {recording.generationConfirmationRequired && recording.processingStatus !== 'failed' && recording.processingError && <p role="status" className="text-sm text-muted-foreground">{recording.processingError}</p>}
       <Dialog open={confirmGeneration} onOpenChange={setConfirmGeneration}><DialogContent closeLabel="关闭模型确认" className="max-h-[85dvh] overflow-y-auto">
         <DialogTitle>{recording.taskId || recording.generationOperation ? '确认另建生成操作' : '确认本次生成'}</DialogTitle>
@@ -165,17 +390,17 @@ export function LocalRecordingPreview({ recording, onOpenNote, confirmOnOpen = f
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </DialogContent></Dialog>
-      <div className="mt-auto grid gap-2">{recording.processingStatus === 'failed' ? <Alert variant="destructive"><AlertDescription>{recording.failedStage ? (zh ? '失败阶段：' : 'Failed stage: ') + (stageCopy[recording.failedStage as keyof typeof stageCopy] || recording.failedStage) + '。' : ''}{recording.processingError}</AlertDescription></Alert> : null}{recording.processingStatus === 'completed' && recording.noteId ? <Button onClick={() => onOpenNote?.(recording.noteId!)}><FileText />{zh ? '查看会议纪要' : 'Open meeting notes'}</Button> : <Button disabled={processing} onClick={restore}>{recording.processingStatus === 'failed' ? <RotateCcw /> : <Sparkles />}{processing ? statusText : recording.processingStatus === 'failed' ? (zh ? '重试会后处理' : 'Retry processing') : (zh ? '生成会议纪要' : 'Generate meeting notes')}</Button>}
+      <div className="grid gap-2.5">{recording.processingStatus === 'failed' ? <Alert variant="destructive"><AlertDescription>{recording.failedStage ? (zh ? '失败阶段：' : 'Failed stage: ') + (stageCopy[recording.failedStage as keyof typeof stageCopy] || recording.failedStage) + '。' : ''}{recording.processingError}</AlertDescription></Alert> : null}{recording.processingStatus === 'completed' && recording.noteId ? <Button className="w-full" onClick={() => onOpenNote?.(recording.noteId!)}><FileText />{zh ? '查看会议纪要' : 'Open meeting notes'}</Button> : <Button className="w-full" disabled={processing} onClick={restore}>{recording.processingStatus === 'failed' ? <RotateCcw /> : <Sparkles />}{processing ? statusText : recording.processingStatus === 'failed' ? (zh ? '重试会后处理' : 'Retry processing') : (zh ? '生成会议纪要' : 'Generate meeting notes')}</Button>}
         {needsConfirmation && !processing && recording.processingStatus !== 'completed' && <p className="text-xs text-muted-foreground">点击后选择并确认本次模型，确认前不会开始处理。</p>}
-        <div className="flex flex-wrap gap-1">
-          <Button variant="outline" size="sm" disabled={loading} onClick={() => void load(false)}><Play />{loading ? (zh ? '正在读取…' : 'Loading…') : (zh ? '预览' : 'Preview')}</Button>
-          {recording.taskId && <OriginalLocationButton taskId={recording.taskId} disabled={loading} zh={zh} />}
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" size="sm" disabled={loading} onClick={() => { if (expanded && url) { setExpanded(false) } else { void load(false) } }}><Play />{loading ? (zh ? '正在读取…' : 'Loading…') : expanded && url ? (zh ? '收起预览' : 'Hide preview') : (zh ? '预览' : 'Preview')}</Button>
           <Button variant="outline" size="sm" disabled={loading} aria-busy={loading && !!downloadStatus} onClick={() => void load(true)}><Download />{loading && downloadStatus ? (zh ? '正在保存…' : 'Saving…') : (zh ? '另存为…' : 'Save as…')}</Button>
-          {loading && downloadStatus && <Button variant="ghost" size="sm" onClick={() => downloadAbort.current?.abort()}>{zh ? '取消导出' : 'Cancel export'}</Button>}
+          {recording.taskId && <div className="col-span-2"><OriginalLocationButton taskId={recording.taskId} disabled={loading} zh={zh} /></div>}
+          {loading && downloadStatus && <Button variant="ghost" size="sm" className="col-span-2" onClick={() => downloadAbort.current?.abort()}>{zh ? '取消导出' : 'Cancel export'}</Button>}
         </div>
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer py-2">{zh ? '录制管理' : 'Manage recording'}</summary>
-          <Button variant="ghost" size="sm" className="h-auto whitespace-normal text-destructive" asChild>
+        <details className="border-t pt-2 text-xs text-muted-foreground">
+          <summary className="cursor-pointer py-1.5 font-medium hover:text-foreground">{zh ? '录制管理' : 'Manage recording'}</summary>
+          <Button variant="ghost" size="sm" className="h-auto whitespace-normal px-2 text-destructive hover:bg-destructive/10 hover:text-destructive" asChild>
             <Link to={meetingPath}><Trash2 />{zh ? '前往会议档案 · 删除整场会议' : 'Meeting dossier · Delete entire meeting'}</Link>
           </Button>
           <p>{zh ? '原录制与相关纪要一起删除，请到会议档案确认。' : 'Delete the original and related notes together from the meeting dossier.'}</p>

@@ -13,7 +13,7 @@ import { resolvePageParent, pageParentLabel } from '@/lib/navigation'
 import { PageReturn } from '@/components/Layout/PageReturn'
 import { useAuthStore } from '@/stores/authStore'
 import type { WorkspaceSelection } from '@/stores/teamStore'
-import { FileAudio, Link as LinkIcon, Settings2, Wand2, Check } from 'lucide-react'
+import { Settings2, Wand2, Check } from 'lucide-react'
 import { FileUploader, type UploadMode } from '../components/NoteGenerator/FileUploader'
 import { GenerateProgress } from '../components/NoteGenerator/GenerateProgress'
 import { TaskModelConfirmationSheet } from '../components/NoteGenerator/TaskModelConfirmationSheet'
@@ -759,23 +759,60 @@ export function NoteGenerator() {
       <p role="status" className="text-sm leading-6 text-muted-foreground">{sourceRecoveryCopy(taskMessage) || '正在读取原任务状态，请稍候。'}</p>
       <p className="text-sm leading-6 text-muted-foreground">任务用途尚未核验，暂不展示处理步骤。这里只查询本次任务，不会重新提交。</p>
     </section> : running ? <GenerateProgress createdAt={receipt?.createdAt} reuseTranscript={isMeeting && !!receipt?.summaryOnly} videoSource={['video', 'meeting_video'].includes(receipt?.sourceType || '')} status={status} progress={progress} processedSeconds={transcriptionMeasure?.processed} totalSeconds={transcriptionMeasure?.total ?? analysisMeasure.total} receivedSeconds={analysisMeasure.received} speakerDetectionProgress={analysisMeasure.detection} speakersReady={analysisMeasure.speakersReady} currentStep={currentStep} error={sourceRecoveryCopy(error)} message={sourceRecoveryCopy(taskMessage)} meeting={isMeeting} audioOnlySource={['audio', 'meeting_recording', 'meeting_audio'].includes(receipt?.sourceType || '') || isBilibiliSourceUrl(receipt?.sourceUrl || videoUrl)} documentSource={receipt?.sourceType === 'file' || uploadMode === 'document'} /> : <>
-      {!restoringSource && <section className="border-b py-3">
-        <div className="mb-3 flex items-start justify-between gap-4"><div className="flex items-start gap-3"><div><h2 className="text-base font-medium">{isMeeting ? '选择会议文件' : '选择笔记来源'}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{isMeeting ? '支持音频、视频和已有逐字稿。' : '粘贴网页或视频链接，或上传 PDF、Word、音视频和文字文件。PDF、Word 上限 20 MB，PDF 上限 200 页。'}</p></div></div></div>
-        <fieldset disabled={!!receipt || recoveryUnavailable}><FileUploader videoUrl={videoUrl} urlError={visibleSourceError} urlInputRef={sourceInput} onVideoUrlChange={value => { if (!receipt) { setVideoUrl(value); setSourceError('') } }} onFileSelect={value => { if (!receipt) setSelectedFile(value) }} onModeChange={value => { if (!receipt) { setUploadMode(value); setSourceError('') } }} fileUploadEnabled initialMode={uploadMode} file={selectedFile} urlEnabled={!isMeeting} meetingOnly={isMeeting} /></fieldset>
-      </section>}
-
-      {!restoringSource && <section className="border-b py-3" style={{ animationDelay: '120ms' }}>
-        <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-base font-medium">确认资料</h2></div><Sheet><SheetTrigger asChild><Button variant="outline"><Settings2 />处理设置</Button></SheetTrigger><SheetContent className="overflow-y-auto sm:max-w-md"><SheetHeader><SheetTitle>处理设置</SheetTitle><SheetDescription>查看保存位置，选择转写与总结服务。</SheetDescription></SheetHeader><div className="py-8">{generationSettings}</div></SheetContent></Sheet></div>
-        <div className="mt-3 grid sm:grid-cols-2 sm:divide-x">
-          <div className="flex min-w-0 items-center gap-3 px-4 py-3"><Check className="size-4 shrink-0 text-muted-foreground" /><div className="min-w-0"><p className="text-xs text-muted-foreground">保存到</p><p className="mt-0.5 truncate text-sm font-medium">{workspaceLabel}</p></div></div>
-          <div className="flex min-w-0 items-center gap-3 border-t px-4 py-3 sm:border-t-0">{uploadMode === 'url' ? <LinkIcon className="size-4 shrink-0 text-muted-foreground" /> : <FileAudio className="size-4 shrink-0 text-muted-foreground" />}<div className="min-w-0"><p className="text-xs text-muted-foreground">当前来源</p><p className="mt-0.5 truncate text-sm font-medium">{uploadMode === 'url' ? (videoUrl || '等待粘贴链接') : (selectedFile?.name || '等待选择文件')}</p></div></div>
-        </div>
-      </section>}
+      {!restoringSource && (
+        <section className="rounded-xl border bg-card p-5 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold">{isMeeting ? '选择会议文件' : '选择资料来源'}</h2>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {isMeeting ? '支持音频、视频和已有逐字稿。' : '粘贴网页/视频链接，或上传 PDF、Word、音视频与文字文件（文档上限 20 MB / 200 页）。'}
+              </p>
+            </div>
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                  <Settings2 className="size-3.5" aria-hidden="true" />
+                  处理设置
+                </Button>
+              </SheetTrigger>
+              <SheetContent className="overflow-y-auto sm:max-w-md">
+                <SheetHeader>
+                  <SheetTitle>处理设置</SheetTitle>
+                  <SheetDescription>查看保存位置，选择转写与总结服务。</SheetDescription>
+                </SheetHeader>
+                <div className="py-6">{generationSettings}</div>
+              </SheetContent>
+            </Sheet>
+          </div>
+          <fieldset disabled={!!receipt || recoveryUnavailable}>
+            <FileUploader videoUrl={videoUrl} urlError={visibleSourceError} urlInputRef={sourceInput} onVideoUrlChange={value => { if (!receipt) { setVideoUrl(value); setSourceError('') } }} onFileSelect={value => { if (!receipt) setSelectedFile(value) }} onModeChange={value => { if (!receipt) { setUploadMode(value); setSourceError('') } }} fileUploadEnabled initialMode={uploadMode} file={selectedFile} urlEnabled={!isMeeting} meetingOnly={isMeeting} />
+          </fieldset>
+          {status !== 'failed' && (
+            <div className="mt-5 flex flex-col items-start justify-between gap-3 border-t pt-4 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="size-3.5 text-primary" aria-hidden="true" />
+                  保存到 <strong className="font-medium text-foreground">{workspaceLabel}</strong>
+                </span>
+                {(visibleSourceError || (missingNoteModels && sourceReady)) && (
+                  <span className="text-destructive">
+                    {visibleSourceError ? '请修正来源链接' : `请在处理设置中选择${missingNoteModels}模型`}
+                  </span>
+                )}
+              </div>
+              <Button onClick={() => void handleGenerate()} disabled={status !== 'idle' || !sourceReady || Boolean(missingNoteModels)} className="h-9 w-full sm:w-auto sm:min-w-36">
+                <Wand2 />
+                {language === 'zh-CN' ? (isMeeting ? '生成会议纪要' : '开始整理') : (isMeeting ? 'Generate meeting minutes' : 'Organize notes')}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
 
       {import.meta.env.DEV && (receipt || error) && <details className="text-xs text-muted-foreground" aria-label="开发诊断"><summary>开发诊断</summary><div className="mt-2 grid gap-2">{receipt?.operationId && <p>提交编号：{receipt.operationId}</p>}{(receipt?.id || taskId) && <p>任务编号：{receipt?.id || taskId}</p>}<p>网页和 PDF/DOCX 支持提交去重；媒体、逐字稿与首次原件注册尚未覆盖。</p>{error && (readOnlyTask && recordFailure?.outcome !== sourceRecoveryCopy(error) || error !== sourceRecoveryCopy(error)) && <p className="whitespace-pre-wrap">{error}</p>}</div></details>}
       {status === 'failed' ? <Alert variant="destructive"><AlertDescription><p>{recordFailure?.outcome ?? sourceRecoveryCopy(error)}</p><p className="mt-2">{recordFailure?.next ?? (receipt ? recoveryView.explanation : copy.generator.failedRecoveryHint)}</p></AlertDescription><div className="mt-4 flex flex-wrap gap-3"><Button onClick={() => void resumeOriginal()} disabled={recoveryUnavailable || !!recoveryLock.current || (!receipt && !sourceReady)}>{receipt ? recoveryView.action : copy.generator.retryGeneration}</Button><details className="w-full text-foreground"><summary className="cursor-pointer text-sm focus-visible:outline focus-visible:outline-ring">其他处理方式</summary><div className="mt-3 flex flex-wrap gap-2">{!readOnlyTask && !rejectedVersion && <Button variant="outline" disabled={readOnlyTask || recoveryUnavailable || !!receipt && (!taskRetryable || receipt.submissionState !== 'accepted')} onClick={handleEditInput}>{receipt ? '更换来源，开始新任务' : copy.generator.editInput}</Button>}{isMeeting && !unknownTaskWorkflow && !recoveryUnavailable && !!receipt?.id && verifiedTask?.taskId === receipt.id && ['failed', 'error'].includes(verifiedTask.status) && <RegenerateMeetingSummary taskId={receipt.id} workspace={readOnlyTask ? currentWorkspace : receipt.workspace} returnTo={parent} disabled={readingTask} />}{!summaryFailure && !unknownTaskWorkflow && !receipt?.independentGeneration && verifiedTask?.taskId === receipt?.id && ['failed', 'error'].includes(verifiedTask?.status || '') && <Button variant="outline" disabled={newBusy} onClick={() => void openNewGeneration()}>确认原模型，开始新的处理</Button>}{(!readOnlyTask || originalNeedsAttention) && <Button variant="ghost" asChild><Link to={materialsPath} state={{ returnTo: parent }}>返回资料与原文件</Link></Button>}<Button variant="ghost" asChild><Link to={historyPath}>查看处理历史与恢复</Link></Button></div></details></div></Alert> : null}
 
-      {status !== 'failed' && !restoringSource && <div className="flex flex-col items-start justify-between gap-4 border-t bg-background py-4 sm:flex-row sm:items-center" style={{ animationDelay: '170ms' }}><div><p className="font-medium">{visibleSourceError ? '请修正来源链接' : missingNoteModels && sourceReady ? `请在处理设置中选择${missingNoteModels}模型` : sourceReady ? (isMeeting ? '会议文件已准备好' : '来源已准备好') : (isMeeting ? '先选择一个会议文件' : '先提供链接或文件')}</p><p className="mt-1 text-sm text-muted-foreground">{visibleSourceError ? '当前输入已保留，修改链接后再开始整理。' : sourceReady ? '开始后会显示真实处理阶段和失败恢复入口。' : '选好来源后即可开始，模型设置可在上方调整。'}</p></div><Button onClick={() => void handleGenerate()} disabled={status !== 'idle' || !sourceReady || Boolean(missingNoteModels)} className="h-9 w-full sm:w-auto sm:min-w-36"><Wand2 />{language === 'zh-CN' ? (isMeeting ? '生成会议纪要' : '开始整理') : (isMeeting ? 'Generate meeting minutes' : 'Organize notes')}</Button></div>}
+
     </>}
   </div>
 }

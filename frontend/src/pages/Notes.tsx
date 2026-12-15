@@ -22,6 +22,9 @@ import { groupNoteDossiers } from '@/lib/noteDossiers';
 import { serverTimestamp } from '@/lib/serverTimestamp';
 import { useNoteLibraryStore } from "@/stores/noteLibraryStore";
 import { useTeamStore } from "@/stores/teamStore";
+import { useAuthStore } from "@/stores/authStore";
+import { useTaskCenter, type TaskWorkspace } from "@/hooks/useTaskCenter";
+import { taskDisplayMessage, taskDisplayTitle } from "@/lib/taskDisplay";
 import { PageHeading } from "@/components/Layout/PageHeading";
 
 import { Button } from "@/components/ui/button";
@@ -67,8 +70,52 @@ export function Notes() {
   const [expandedReadError, setExpandedReadError] = useState('');
   const deleteLock = useRef(false);
   const { currentWorkspace } = useTeamStore();
+  const owner = useAuthStore((s) => s.user?.id);
   const [query, setQuery] = useViewState("notes-query", "");
   const [filter, setFilter] = useViewState<Filter>("notes-filter", "all");
+  type ActiveNoteImport = { id?: string; operationId?: string; sourceTitle?: string; sourceUrl?: string; mode?: string; submissionState?: string; workspace?: TaskWorkspace };
+  const activeNoteImports = useMemo(() => {
+    if (!owner) return [] as ActiveNoteImport[];
+    const seen = new Map<string, ActiveNoteImport>();
+    try {
+      const keys = [`vinote:import-receipt:${owner}:note`];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith(`vinote:source-receipt:${owner}:`) || key?.startsWith(`vinote:source-task-receipt:${owner}:`)) {
+          keys.push(key);
+        }
+      }
+      for (const key of keys) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw) as ActiveNoteImport & { meeting?: boolean };
+          if (parsed?.meeting !== false) continue;
+          const identity = parsed.operationId || parsed.id;
+          if (!identity || seen.has(identity)) continue;
+          seen.set(identity, parsed);
+        } catch { /* ignore malformed receipt */ }
+      }
+    } catch { /* storage unavailable */ }
+    return [...seen.values()];
+  }, [owner, notes.length]);
+  const noteTaskStates = useTaskCenter(
+    owner,
+    activeNoteImports.filter(item => (!item.submissionState || item.submissionState === 'accepted') && item.id).map(item => item.id!),
+    !archived && activeNoteImports.length > 0,
+    0,
+    activeNoteImports.filter(item => item.submissionState !== 'accepted' && item.operationId).map(item => item.operationId!),
+    Object.fromEntries(activeNoteImports.flatMap(item => item.workspace ? [
+      ...(item.id ? [[item.id, item.workspace] as const] : []),
+      ...(item.operationId ? [[`operation:${item.operationId}`, item.workspace] as const] : []),
+    ] : [])),
+  );
+  const inProgressImports = activeNoteImports.filter(item => {
+    const live = (item.id ? noteTaskStates[item.id] : undefined) || (item.operationId ? noteTaskStates[`operation:${item.operationId}`] : undefined);
+    if (live?.noteId) return false;
+    if (live && live.complete && !live.failed) return false;
+    return Boolean(live || item.submissionState === 'unknown' || item.submissionState === 'reserved');
+  });
   const project = params.get("project") || "all";
   const setProject = (value: string) => { const next = new URLSearchParams(params); value === "all" ? next.delete("project") : next.set("project", value); setParams(next); };
   const projects = Array.from(
@@ -164,22 +211,53 @@ export function Notes() {
       <PageHeading
         title={archived ? '归档内容' : project !== "all" ? project : zh ? "笔记" : "Content"}
         description={
-          archived ? "已归档的笔记与纪要，保留全部版本。" : "把资料整理成值得回看的知识。"
+          archived ? "已归档的笔记与纪要，保留全部版本。" : "写笔记、整理视频链接或文档，沉淀可随时回看的知识。"
         }
         actions={
-          <><Button variant="ghost" asChild><Link to={'/notes/files?' + new URLSearchParams({ returnTo })} state={{ returnTo }}>笔记原文件</Link></Button><Button asChild><Link to="/write" state={{ returnTo }}><PenLine data-icon="inline-start" />写笔记</Link></Button></>
+          <>
+            {!archived && (
+              <>
+                <Button variant="outline" onClick={() => navigate(`/generate?mode=url&intent=import&draft=${crypto.randomUUID()}`, { state: { returnTo } })} title="B 站等公开视频、普通网页或公开文档 → 总结笔记">
+                  <Link2 data-icon="inline-start" />粘贴链接
+                </Button>
+                <Button variant="outline" onClick={() => navigate(`/generate?mode=file&intent=import&draft=${crypto.randomUUID()}`, { state: { returnTo } })} title="PDF、Word、音视频或文字文件 → 总结笔记">
+                  <FileUp data-icon="inline-start" />导入文件
+                </Button>
+              </>
+            )}
+            <Button variant="ghost" asChild><Link to={'/notes/files?' + new URLSearchParams({ returnTo })} state={{ returnTo }}>笔记原文件</Link></Button>
+            <Button asChild><Link to="/write" state={{ returnTo }}><PenLine data-icon="inline-start" />写笔记</Link></Button>
+          </>
         }
       />
-      {!archived && <section aria-label="生成总结笔记" className="notes-intake">
-        <span className="text-xs text-muted-foreground">添加资料</span>
-        {[
-          { mode: 'url', icon: Link2, title: '粘贴链接', description: 'B 站等公开视频、普通网页或公开文档 → 总结笔记' },
-          { mode: 'file', icon: FileUp, title: '导入文件', description: 'PDF、Word、音视频或文字文件 → 总结笔记' },
-        ].map(({ mode, icon: Icon, title, description }) => <Link key={mode} to={`/generate?mode=${mode}&intent=import`} onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate(`/generate?mode=${mode}&intent=import&draft=${crypto.randomUUID()}`, { state: { returnTo } }); }} state={{ returnTo }} title={description} className="inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
-          <span>{title}</span><span className="sr-only">{description}</span>
-        </Link>)}
-      </section>}
+      {!archived && inProgressImports.length > 0 && (
+        <section aria-label="进行中的资料整理" className="grid gap-2">
+          {inProgressImports.map(item => {
+            const live = (item.id ? noteTaskStates[item.id] : undefined) || (item.operationId ? noteTaskStates[`operation:${item.operationId}`] : undefined);
+            const target = `/generate?mode=${item.mode === 'url' ? 'url' : 'file'}${item.operationId ? `&operation=${encodeURIComponent(item.operationId)}` : item.id ? `&task=${encodeURIComponent(item.id)}` : ''}`;
+            const title = taskDisplayTitle(item.sourceTitle || item.sourceUrl, false, live?.title);
+            const failed = Boolean(live?.failed);
+            return (
+              <div key={item.operationId || item.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm", failed ? "border-destructive/30 bg-destructive/5" : "border-primary/25 bg-primary/5")}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium", failed ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary")}>
+                      {failed ? '整理未完成' : '正在整理'}
+                    </span>
+                    <span className="truncate font-medium text-foreground">{title}</span>
+                  </div>
+                  <p className="mt-1 truncate text-xs text-muted-foreground">
+                    {live ? taskDisplayMessage(live, false) : '提交状态待确认，请打开查看进度'}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={target} state={{ returnTo }}>{failed ? '查看与恢复' : '查看进度'}</Link>
+                </Button>
+              </div>
+            );
+          })}
+        </section>
+      )}
       {!hasCache && error && (
         <Alert variant="destructive">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
@@ -212,7 +290,7 @@ export function Notes() {
           aria-label="笔记列表"
           className="notes-list min-w-0"
         >
-          {showFilters && <div className="notes-filters flex flex-wrap items-center gap-2 border-b pb-2">
+          {showFilters && <div className="notes-filters flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 shadow-sm">
             <div className="relative min-w-60 flex-1">
               <Search
                 className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -293,20 +371,21 @@ export function Notes() {
             <p className="text-muted-foreground">已读取的内容仍可阅读。</p>
           </div>}
           {loading && !notes.length
-            ? [1, 2, 3].map((i) => <Skeleton key={i} className="mb-3 h-20" />)
+            ? [1, 2, 3].map((i) => <Skeleton key={i} className="mb-3 h-20 rounded-xl" />)
             : filtered.map(({ id, representative: note, versions, savedDate }, index) => (
-                <div key={id} className="border-b" data-note-row={note.id}>
-                {(index === 0 || filtered[index - 1].savedDate !== savedDate) && <h2 className="border-b bg-background px-3 pb-2 pt-6 text-sm font-medium">{dayLabel(savedDate, '保存日期未记录')}</h2>}
+                <div key={id} className="mb-2.5" data-note-row={note.id}>
+                {(index === 0 || filtered[index - 1].savedDate !== savedDate) && <h2 className="px-1 pb-2 pt-4 text-xs font-semibold tracking-wide text-muted-foreground">{dayLabel(savedDate, '保存日期未记录')}</h2>}
+                <div className="overflow-hidden rounded-xl border bg-card shadow-sm transition-all hover:border-primary/25 hover:shadow">
                 <div className="flex items-center">
                 <button
                   type="button"
                   aria-label={`${note.title.slice(0, 120)} · ${note.status === "failed" ? "需处理" : note.status === "done" ? "已保存" : "处理中"}`}
                   onClick={() => open(note.id)}
                   className={cn(
-                    "flex min-w-0 flex-1 items-center gap-4 px-3 py-4 text-left hover:bg-muted/50 focus-visible:outline focus-visible:outline-ring",
+                    "flex min-w-0 flex-1 items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/35 focus-visible:outline focus-visible:outline-ring",
                   )}
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted/50">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                     {note.sourceType?.startsWith("meeting") ? (
                       <Mic2 className="size-4" />
                     ) : (
@@ -314,14 +393,14 @@ export function Notes() {
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium">
+                    <span className="block truncate text-[15px] font-semibold text-foreground">
                       {note.title}
                     </span>
                     <span className="mt-1 line-clamp-1 text-xs text-muted-foreground">
                       {notePreview(note.content).slice(0, 200) ||
                         (zh ? "暂无正文" : "No content")}
                     </span>
-                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground/85">
                       <span>
                       {`${note.dateLabel === '同步于' ? '记录于' : note.dateLabel || "保存于"} `}
                       {formatDate(savedTimes.get(note.id)?.toISOString() || note.createdAt)}{savedTimes.has(note.id) ? ` ${savedTimeFormat.format(savedTimes.get(note.id)!)}` : ''} ·{" "}
@@ -332,22 +411,23 @@ export function Notes() {
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                 </button>
-                <div className="notes-row-actions flex shrink-0 items-center gap-1 pr-2">
+                <div className="notes-row-actions flex shrink-0 items-center gap-1 pr-3">
                   <Button variant="ghost" size="icon" title={versions.length > 1 ? '编辑当前版本' : '编辑笔记'} aria-label={`编辑${versions.length > 1 ? '当前版本' : ''}《${note.title}》`} disabled={workspaceBusy || deleting} onClick={() => open(note.id, true)}><Edit3 aria-hidden="true" className="size-4" /></Button>
                   <Button variant="ghost" size="icon" title={versions.length > 1 ? '仅将当前版本移入回收站' : '移入回收站'} aria-label={`删除${versions.length > 1 ? '当前版本' : ''}《${note.title}》`} disabled={workspaceBusy || deleting} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}><Trash2 aria-hidden="true" className="size-4" /></Button>
                 </div>
                 </div>
-                {versions.length > 1 && <details className="px-3 pb-3 pl-16 text-sm">
-                  <summary className="w-fit cursor-pointer rounded-sm py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-ring">{versions.length} 个总结版本</summary>
-                  <ul className="mt-1 grid gap-1 border-l pl-3">
+                {versions.length > 1 && <details className="border-t border-border/60 bg-muted/25 px-4 py-2.5 pl-16 text-sm">
+                  <summary className="w-fit cursor-pointer rounded-sm py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-ring">{versions.length} 个总结版本</summary>
+                  <ul className="mt-2 grid gap-1 border-l-2 border-primary/25 pl-3">
                     {versions.map((version, index) => <li key={version.id}>
-                      <Link to={libraryNoteUrl(version)} state={{ returnTo }} className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 rounded-sm px-2 py-1 hover:bg-muted focus-visible:outline focus-visible:outline-ring">
-                        <span className="min-w-0 break-words">{version.title}{index === 0 && <span className="ml-2 text-xs text-muted-foreground">最新</span>}</span>
+                      <Link to={libraryNoteUrl(version)} state={{ returnTo }} className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 rounded-md px-2.5 py-1 hover:bg-card focus-visible:outline focus-visible:outline-ring">
+                        <span className="min-w-0 break-words font-medium">{version.title}{index === 0 && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">最新</span>}</span>
                         <span className="text-xs text-muted-foreground">{formatDate(version.updatedAt || version.createdAt)}</span>
                       </Link>
                     </li>)}
                   </ul>
                 </details>}
+                </div>
                 </div>
               ))}
           {!loading && !filtered.length && !error && !contentError && (

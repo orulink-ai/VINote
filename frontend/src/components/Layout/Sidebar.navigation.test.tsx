@@ -65,10 +65,10 @@ describe('Sidebar loaded note identity', () => {
 })
 
 describe('Sidebar settings return context', () => {
-  it('exposes one direct Feishu destination without a tool catalog', () => {
+  it('keeps main navigation focused on meetings and notes while highlighting settings on Feishu routes', () => {
     renderSidebar('/settings/feishu')
-    expect(screen.getByRole('link', { name: '飞书' })).toHaveAttribute('href', '/settings/feishu')
-    expect(screen.queryByRole('link', { name: /MCP|插件/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '设置' })).toHaveClass('is-selected')
+    expect(screen.queryByRole('link', { name: /MCP|插件|飞书/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '展开飞书' })).not.toBeInTheDocument()
   })
   it('shows meetings and notes as separate navigation destinations', () => {

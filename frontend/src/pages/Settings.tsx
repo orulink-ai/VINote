@@ -6,7 +6,9 @@ import {
   Mic2,
   Plug,
   HardDrive,
+  User,
   Users,
+  Bot,
   ListTodo,
   Bell,
 } from "lucide-react";
@@ -45,18 +47,18 @@ function SettingLink({
     <Link
       to={target.pathname + target.search + target.hash}
       state={parent ? { returnTo: parent } : undefined}
-      className="group -mx-3 flex items-center gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex items-center gap-3.5 rounded-2xl border border-border/80 bg-card p-4 shadow-[0_1px_2px_rgba(23,22,19,0.03)] transition-all hover:border-border hover:bg-[hsl(var(--surface-hover))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-foreground/80 transition-colors group-hover:bg-accent group-hover:text-primary">
         <Icon aria-hidden="true" className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-sm font-semibold text-foreground">{title}</span>
         <span className="mt-1 block text-xs leading-5 text-muted-foreground">
           {description}
         </span>
       </span>
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
     </Link>
   );
 }
@@ -107,14 +109,16 @@ export function Settings() {
           aria-label="设置内容"
           className="min-w-0 bg-background py-1 lg:border-l lg:pl-6"
         >
-          {activeTab === 'overview' && <div className="flex flex-col">
-            <h2 className="mb-2 text-base font-medium">设置总览</h2>
-            <SettingLink parent={parent} to="/settings?tab=profile" title="我的账号" description="当前登录身份。" icon={Users} />
-            <SettingLink parent={parent} to="/settings?tab=spaces" title="空间与协作" description="选择个人或团队空间，管理成员。" icon={Users} />
-            <SettingLink parent={parent} to="/settings?tab=models" title="转写与总结" description="选择下次处理使用的模型、服务与自动配图。" icon={Plug} />
-            <SettingLink parent={parent} to="/settings?tab=storage" title="存储" description="查看当前设备的内容、原文件与回收站。" icon={HardDrive} />
-            <SettingLink parent={parent} to="/settings?tab=notifications" title="任务通知" description="完成或失败时提醒，后台可使用系统通知。" icon={Bell} />
-            <SettingLink parent={sectionPath} to="/settings/feishu" title="飞书" description="发布内容与发送通知。" icon={Plug} />
+          {activeTab === 'overview' && <div className="flex flex-col gap-3">
+            <h2 className="text-base font-semibold">设置总览</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <SettingLink parent={parent} to="/settings?tab=profile" title="我的账号" description="当前登录身份。" icon={User} />
+              <SettingLink parent={parent} to="/settings?tab=spaces" title="空间与协作" description="选择个人或团队空间，管理成员。" icon={Users} />
+              <SettingLink parent={parent} to="/settings?tab=models" title="转写与总结" description="选择下次处理使用的模型、服务与自动配图。" icon={Bot} />
+              <SettingLink parent={parent} to="/settings?tab=storage" title="存储" description="查看当前设备的内容、原文件与回收站。" icon={HardDrive} />
+              <SettingLink parent={parent} to="/settings?tab=notifications" title="任务通知" description="完成或失败时提醒，后台可使用系统通知。" icon={Bell} />
+              <SettingLink parent={sectionPath} to="/settings/feishu" title="飞书" description="发布内容与发送通知。" icon={Plug} />
+            </div>
           </div>}
           {activeTab === "profile" && (
             <div className="flex flex-col gap-6">
@@ -161,7 +165,7 @@ export function Settings() {
                 icon={Mic2}
               />
               <p className="text-xs text-muted-foreground">
-                屏幕录制不代表已采集系统声音。录制过程不会调用转写或总结。
+                Windows 桌面端录屏时会自动通过原生 WASAPI 采集电脑系统声音并与麦克风混音。录制过程不会调用转写或总结。
               </p>
             </div>
           )}

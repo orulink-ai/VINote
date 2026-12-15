@@ -23,7 +23,7 @@ export function resolveDesktopProfile({ channel = 'release', version, env = {}, 
   }
   const config = {
     VILAB_SERVER_URL: url.origin,
-    VINOTE_FEISHU_TRANSPORT: 'cli',
+    VINOTE_FEISHU_TRANSPORT: env.VINOTE_FEISHU_TRANSPORT?.trim() || 'oauth',
     VINOTE_INTEGRATION_URL: validateDesktopIntegrationUrl(desktopIntegrationUrl),
     VINOTE_SUPABASE_URL: env.VINOTE_SUPABASE_URL || publicConfig.VINOTE_SUPABASE_URL,
     VINOTE_SUPABASE_PUBLISHABLE_KEY: env.VINOTE_SUPABASE_PUBLISHABLE_KEY || publicConfig.VINOTE_SUPABASE_PUBLISHABLE_KEY,

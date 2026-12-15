@@ -26,7 +26,7 @@ function signed(bytes, prehash = true) {
 test('packaged updater and release publisher use the new public repository', () => {
   const config = JSON.parse(readFileSync(new URL('../config/desktop-updater-public.json', import.meta.url), 'utf8'))
   assert.equal(UPDATE_ENDPOINT, 'https://github.com/vilab-orulink/Vinote-public/releases/latest/download/latest.json')
-  assert.deepEqual(config.endpoints, [UPDATE_ENDPOINT])
+  assert.deepEqual(config.endpoints, [UPDATE_ENDPOINT, 'https://orulink.tos-cn-guangzhou.volces.com/vinote/desktop/latest.json'])
 })
 
 test('stable builds fail closed; test builds have no stable updater endpoint', () => {

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'motion/react'
 import { EmailLogin } from '@/components/EmailLogin'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { SlidingPillTabs } from '@/components/ui/craft-primitives'
 import { apiJson } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 import { useAuthStore } from '@/stores/authStore'
@@ -62,14 +64,155 @@ export function Login() {
     setIsLogin(true)
   }
 
-  return <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-5 py-10">
+  return (
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-5 py-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 opacity-60 dark:opacity-35"
+        style={{
+          background:
+            'radial-gradient(60% 60% at 50% 0%, hsl(var(--primary) / 0.14), transparent 75%)',
+        }}
+      />
 
-    <section className="relative w-full max-w-[420px] animate-in fade-in slide-in-from-bottom-2 duration-500 bg-background p-7 sm:p-9">
-      <div className="mb-8"><div className="flex items-center gap-3"><img src="/app-icon.png" alt="" className="size-9 rounded-md" /><span className="font-medium">VINote</span></div></div>
-      <div className="w-full">
-        <header className="mb-7 flex flex-col gap-2"><h1 className="text-2xl font-semibold tracking-tight">{isLogin ? '登录' : '创建账号'}</h1><p className="text-sm leading-6 text-muted-foreground">{isLogin ? '输入账号信息继续。' : '验证邮箱后即可进入工作空间。'}</p></header>
-        {emailLogin === null ? <div className="flex flex-col gap-4 text-center"><p className="text-sm text-muted-foreground">{error || '正在连接登录服务…'}</p>{error ? <Button onClick={() => setRetryConfig(value => value + 1)}>重试连接</Button> : null}</div> : emailLogin ? <EmailLogin isLogin={isLogin} onSwitch={() => switchMode(isLogin ? 'register' : 'login')} /> : <form onSubmit={handleSubmit}><FieldGroup><Field><FieldLabel htmlFor="login-email">{copy.login.email}</FieldLabel><Input id="login-email" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" placeholder={copy.login.emailPlaceholder} required /></Field><Field><FieldLabel htmlFor="login-password">{copy.login.password}</FieldLabel><Input id="login-password" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete={isLogin ? 'current-password' : 'new-password'} placeholder={copy.login.passwordPlaceholder} required minLength={6} />{!isLogin ? <FieldDescription>{copy.login.passwordRules}</FieldDescription> : null}</Field>{!isLogin ? <Field><FieldLabel htmlFor="login-confirm-password">{copy.login.confirmPassword}</FieldLabel><Input id="login-confirm-password" type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} autoComplete="new-password" placeholder={copy.login.confirmPasswordPlaceholder} required minLength={6} /></Field> : null}{error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}<Button type="submit" disabled={loading} size="lg" className="w-full transition-transform duration-200 active:scale-[.99]">{loading ? copy.login.working : isLogin ? copy.login.signIn : copy.login.signUp}</Button><p className="text-center text-sm text-muted-foreground">{isLogin ? '还没有账号？' : '已经有账号？'} <Button type="button" variant="link" className="h-auto px-1 py-0" onClick={() => switchMode(isLogin ? 'register' : 'login')}>{isLogin ? copy.login.createAccount : copy.login.signIn}</Button></p></FieldGroup></form>}
-      </div>
-    </section>
-  </div>
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        className="craft-card relative w-full max-w-[428px] p-7 sm:p-9"
+      >
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img
+              src="/app-icon.png"
+              alt=""
+              className="size-10 rounded-[12px] shadow-sm ring-1 ring-black/5"
+            />
+            <div>
+              <span className="block text-base font-semibold tracking-tight text-foreground">
+                VINote
+              </span>
+              <span className="block text-[11px] text-muted-foreground">
+                AI 会议纪要与智能笔记
+              </span>
+            </div>
+          </div>
+          <SlidingPillTabs
+            ariaLabel="登录或注册"
+            size="sm"
+            value={isLogin ? 'login' : 'register'}
+            onChange={(next) => switchMode(next)}
+            options={[
+              { value: 'login', label: copy.login.signIn },
+              { value: 'register', label: copy.login.signUp },
+            ]}
+          />
+        </div>
+
+        <div className="w-full">
+          <header className="mb-6 flex flex-col gap-1">
+            <motion.h1
+              key={isLogin ? 'h-login' : 'h-register'}
+              initial={{ opacity: 0, x: 5 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="text-xl font-semibold tracking-tight text-foreground"
+            >
+              {isLogin ? '欢迎回来' : '创建账号'}
+            </motion.h1>
+            <p className="text-xs leading-5 text-muted-foreground">
+              {isLogin ? '输入邮箱和密码继续你的会议与笔记工作空间。' : '验证邮箱后即可同步桌面端与手机端。'}
+            </p>
+          </header>
+
+          {emailLogin === null ? (
+            <div className="flex flex-col items-center gap-4 py-6 text-center">
+              <div className="size-6 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
+              <p className="text-sm text-muted-foreground">{error || '正在连接登录服务…'}</p>
+              {error ? (
+                <Button variant="outline" className="rounded-xl" onClick={() => setRetryConfig(value => value + 1)}>
+                  重试连接
+                </Button>
+              ) : null}
+            </div>
+          ) : emailLogin ? (
+            <EmailLogin isLogin={isLogin} onSwitch={() => switchMode(isLogin ? 'register' : 'login')} />
+          ) : (
+            <form onSubmit={handleSubmit}>
+              <FieldGroup className="gap-4">
+                <Field>
+                  <FieldLabel htmlFor="login-email">{copy.login.email}</FieldLabel>
+                  <Input
+                    id="login-email"
+                    type="email"
+                    value={email}
+                    onChange={event => setEmail(event.target.value)}
+                    autoComplete="email"
+                    placeholder={copy.login.emailPlaceholder}
+                    className="h-11 rounded-xl bg-background/60 px-3.5"
+                    required
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="login-password">{copy.login.password}</FieldLabel>
+                  <Input
+                    id="login-password"
+                    type="password"
+                    value={password}
+                    onChange={event => setPassword(event.target.value)}
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
+                    placeholder={copy.login.passwordPlaceholder}
+                    className="h-11 rounded-xl bg-background/60 px-3.5"
+                    required
+                    minLength={6}
+                  />
+                  {!isLogin ? <FieldDescription>{copy.login.passwordRules}</FieldDescription> : null}
+                </Field>
+                {!isLogin ? (
+                  <Field>
+                    <FieldLabel htmlFor="login-confirm-password">{copy.login.confirmPassword}</FieldLabel>
+                    <Input
+                      id="login-confirm-password"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={event => setConfirmPassword(event.target.value)}
+                      autoComplete="new-password"
+                      placeholder={copy.login.confirmPasswordPlaceholder}
+                      className="h-11 rounded-xl bg-background/60 px-3.5"
+                      required
+                      minLength={6}
+                    />
+                  </Field>
+                ) : null}
+                {error ? (
+                  <Alert variant="destructive" className="rounded-xl">
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                ) : null}
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  size="lg"
+                  className="h-11 w-full rounded-xl font-medium shadow-sm transition-transform duration-150 active:scale-[.985]"
+                >
+                  {loading ? copy.login.working : isLogin ? copy.login.signIn : copy.login.signUp}
+                </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                  {isLogin ? '还没有账号？' : '已经有账号？'}{' '}
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto px-1 py-0 text-xs"
+                    onClick={() => switchMode(isLogin ? 'register' : 'login')}
+                  >
+                    {isLogin ? copy.login.createAccount : copy.login.signIn}
+                  </Button>
+                </p>
+              </FieldGroup>
+            </form>
+          )}
+        </div>
+      </motion.section>
+    </div>
+  )
 }

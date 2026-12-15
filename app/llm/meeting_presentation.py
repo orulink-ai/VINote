@@ -4,7 +4,7 @@ from contextvars import ContextVar
 from typing import Literal
 from dataclasses import dataclass, field
 
-ContentDepth = Literal['brief', 'concise', 'detailed']
+ContentDepth = Literal['brief', 'concise', 'detailed', 'actions']
 Presentation = Literal['text', 'illustrated', 'html', 'comic', 'infographic']
 _depth = ContextVar('meeting_content_depth', default=None)
 _state = ContextVar('meeting_presentation_state', default=None)
@@ -57,9 +57,10 @@ def presentation_scope(depth: ContentDepth | None, presentation=None):
 def depth_instructions(depth=None):
     depth = depth or _depth.get()
     instructions = {
-        'brief': 'Content depth: brief. Aim for about 30–45 seconds of reading: prioritize the main substantive topics, key arrangements and necessary constraints. Omit secondary comparisons, peripheral wording, examples and repetition rather than itemizing everything. This is a reading goal, not a fixed section count or a hard truncation. Brevity may select facts but must never change their relationships, status, uncertainty, owners or deadlines.',
-        'concise': 'Content depth: concise. Cover the substantive topics, outcomes, rationale and explicit follow-ups compactly. Remove repetition and secondary examples while preserving material conditions and disagreements.',
-        'detailed': 'Content depth: detailed. Preserve substantive source-supported explanations, examples, comparisons, constraints, disagreements and changes of plan without repeating facts.',
+        'brief': 'Content depth: brief. Aim for about 30–45 seconds of reading: lead with a 1-sentence executive takeaway, then prioritize only confirmed decisions, explicit action items (owner + action + deadline), and critical blockers/constraints. Omit secondary comparisons, peripheral wording, examples and repetition rather than itemizing everything. This is a reading goal, not a fixed section count or a hard truncation. Brevity may select facts but must never change their relationships, status, uncertainty, owners or deadlines.',
+        'concise': 'Content depth: concise. Cover the substantive topics, outcomes, rationale, key disagreements and explicit follow-ups compactly by topic rather than chronological transcript order. Remove repetition and secondary examples while preserving material conditions and disagreements.',
+        'detailed': 'Content depth: detailed. Preserve substantive source-supported explanations, examples, option comparisons, exact figures/parameters, constraints, disagreements and changes of plan without repeating facts.',
+        'actions': 'Content depth: actions. Focus strictly on actionable follow-ups, confirmed decisions that unlock execution, explicit owners, deadlines, prerequisites, and open questions blocking next steps. Omit general background discussion unless needed as a condition for an action; if no explicit action items were raised, state that plainly rather than inventing tasks.',
     }
     return instructions.get(depth, '') + ('\nFormat the reader-facing minutes as structured Markdown: one # meeting title, ## headings for substantive topics, and ### subheadings only where useful. Begin with a short overview, then organize discussion by actual topic rather than transcript order. Use short paragraphs and bullet lists with blank lines between sections. Bold key conclusions sparingly. Include decisions, open questions and action items only when supported by the source; preserve explicit owners and deadlines, never invent them. Do not create empty sections or repeat facts. The report field contains Markdown facts only; do not generate HTML, images, image URLs or screenshot placeholders.' if depth else '')
 
@@ -76,6 +77,9 @@ def final_depth_selection(depth):
                     'keep a necessary condition or disagreement with every selected proposition.'),
         'detailed': ('Include every still-valid material proposition, naturally consolidating duplicates without '
                      'losing distinct relationships or qualifiers. Do not use omitted_for_depth for material=true.'),
+        'actions': ('Select only explicit action items, execution-enabling decisions, owners, deadlines, '
+                    'prerequisites, and unresolved blockers. Omit background exposition and secondary comparisons '
+                    'using omitted_for_depth rather than rejecting valid claims.'),
     }
     if depth not in choices:
         return ''

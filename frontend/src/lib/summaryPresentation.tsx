@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { buildSummaryVisualSvg, readVisualJpeg } from './summaryVisualExport'
 import type { SummaryVisual } from './summaryVisual'
 
-export type ContentDepth = 'brief' | 'concise' | 'detailed'
+export type ContentDepth = 'brief' | 'concise' | 'detailed' | 'actions'
 export type Presentation = 'text' | 'illustrated' | 'html' | 'comic' | 'infographic'
 export type SummaryPresentation = {
   protocol: 1; task_id: string; parent_task_id: string; canonical_task_id: string
@@ -16,7 +16,7 @@ export type SummaryContext = {
   source: { version: string; type: string; title?: string }; can_regenerate_summary: boolean
   presentation_options?: Partial<Record<Presentation, { available: boolean; reason?: string | null }>>
 }
-export const depthLabels: Record<ContentDepth, string> = { brief: '摘要', concise: '精简', detailed: '详细' }
+export const depthLabels: Record<ContentDepth, string> = { brief: '速览', concise: '标准', detailed: '详细', actions: '行动清单' }
 export const presentationLabels: Record<Presentation, string> = { text: '文字', illustrated: '图文', html: 'HTML', comic: '画面分镜', infographic: '信息图' }
 // A narrow reader viewport needs its own type scale. Standalone exports keep
 // the original stylesheet; these overrides never change the rendered body.

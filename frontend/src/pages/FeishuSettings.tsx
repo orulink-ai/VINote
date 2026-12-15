@@ -1,11 +1,10 @@
 import { isTauriRuntime } from '@/lib/desktopMicrophonePermission'
 import { feishuVerificationUnavailable, feishuVerificationMessage } from '@/lib/feishuConnectionState'
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight } from "lucide-react";
 import { FeishuDestinationPicker } from "@/components/Settings/FeishuDestinationPicker";
 import { FeishuPresetContacts } from '@/components/Settings/FeishuPresetContacts';
-import { FeishuObjectHotwords } from '@/components/Settings/FeishuObjectHotwords';
 import { apiJson } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
 import { publishScope } from '@/lib/feishuPublishReceipt';
@@ -87,8 +86,8 @@ export function FeishuSettings() {
   const [contactPicker, setContactPicker] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [publicationEdit, setPublicationEdit] = useState(false);
-  const [notificationEdit, setNotificationEdit] = useState(false);
+  const [publicationEdit, setPublicationEdit] = useState(true);
+  const [notificationEdit, setNotificationEdit] = useState(true);
   const [accountMenu, setAccountMenu] = useState(false);
   const [groupError, setGroupError] = useState("");
   const [groupsLoading, setGroupsLoading] = useState(false);
@@ -151,7 +150,7 @@ export function FeishuSettings() {
     try {
       const next = await feishuStatus();
       if (!current()) return false;
-      if (isTauriRuntime() && next.transport !== 'cli') {
+      if (isTauriRuntime() && next.transport !== 'cli' && next.transport !== 'oauth') {
         valueOwner.current = undefined;
         setValue(null);
         setAuthUrl('');
@@ -287,13 +286,41 @@ export function FeishuSettings() {
     return () => window.clearTimeout(timer);
   }, [authorization]);
   useEffect(() => {
-    if (!authUrl || authorization?.flow_id || cliMode) return;
+    if (!cliMode || !authorization?.flow_id || !authorization.pending || authExpired) return;
+    const flowId = authorization.flow_id;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      if (!active || !isCurrentOwner() || authPending.current) return;
+      const current = requestGuard(statusRequest);
+      authPending.current = true;
+      try {
+        const result = await completeFeishuAuthorization(flowId);
+        if (!active || !current()) return;
+        if (isFeishuAuthorization(result) && result.flow_id) {
+          setAuthorization(result);
+          setAuthUrl(result.url);
+          setAuthExpired(false);
+        }
+      } catch {
+        // Keep manual refresh button available if background check fails.
+      } finally {
+        if (current()) authPending.current = false;
+      }
+    }, 2000);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [cliMode, authorization, authExpired]);
+  useEffect(() => {
+    if (!authUrl || authorization?.flow_id || cliMode || authExpired) return;
     const verify = () => {
       if (document.visibilityState === "visible") void load();
     };
+    const timer = window.setInterval(verify, 3000);
     window.addEventListener("focus", verify);
-    return () => window.removeEventListener("focus", verify);
-  }, [authUrl, authorization, cliMode]);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", verify);
+    };
+  }, [authUrl, authorization, cliMode, authExpired]);
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
       if (dirty) {
@@ -457,25 +484,37 @@ export function FeishuSettings() {
           )}
           {!connectionBlocked && <section
             aria-label="账号连接"
-            className="flex flex-col gap-4 border-b pb-5"
+            className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm"
           >
             <h2 className="sr-only">账号连接</h2>
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-md border text-sm">
+              <div className="flex items-center gap-3.5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-sm font-semibold text-primary">
                   {value.connected ? value.name?.slice(0, 1) || "飞" : "飞"}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span>
-                    {verificationUnavailable ? value.name || "飞书账号" : value.connected ? value.name : cliMode ? "连接此设备的飞书账号" : "连接你的公司飞书账号"}
+                  <span className="text-[15px] font-semibold text-foreground">
+                    {verificationUnavailable ? value.name || "飞书账号" : value.connected ? value.name : cliMode ? "连接此设备的飞书账号" : "连接你的公司飞书账号（全端共享）"}
                   </span>
-                  <Badge variant="secondary" className="w-fit">
+                  <Badge
+                    variant="secondary"
+                    className={`w-fit ${
+                      !authExpired && !authorization?.pending && !authUrl && !verificationUnavailable && !value.expired && value.connected
+                        ? "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                        : ""
+                    }`}
+                  >
                     {authExpired ? '授权链接已过期' : authorization?.pending ? '正在准备应用连接' : authUrl ? '等待你授权' : verificationUnavailable ? '连接暂时无法核验' : value.expired
                       ? "需重新授权"
                       : value.connected
                         ? "已连接"
                         : !canAuthorize ? '授权服务未就绪' : "未连接"}
                   </Badge>
+                  {value.transport === 'oauth' && (
+                    <span className="text-xs text-muted-foreground">
+                      随 VINote 账号云端共享，桌面端与手机端通用，重装无需重新授权
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="relative">
@@ -582,12 +621,12 @@ export function FeishuSettings() {
             className="flex min-w-0 flex-col gap-4"
           >
               <h2 id="delivery-preferences-heading" className="sr-only">接收位置与发布偏好</h2>
-            <section aria-label="发布设置" className="border-b pb-5">
+            <section aria-label="发布设置" className="rounded-xl border bg-card p-5 shadow-sm">
               <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0"><h2 className="text-base font-medium">发布设置</h2><p className="mt-2 text-sm">{value.auto_publish ? '自动发布新纪要' : '手动发布'}</p><p className="mt-1 truncate text-sm text-muted-foreground">{destinationCheck?.path?.join(' / ') || (value.destination_config?.kind === 'wiki' ? '已选知识库' : value.destination_config?.kind === 'folder' ? '已选文件夹' : '个人云文档')}</p></div>
-                <Button variant="ghost" size="sm" aria-label="编辑发布设置" onClick={() => setPublicationEdit(true)}>编辑<ChevronRight aria-hidden="true" /></Button>
+                <div className="min-w-0"><h2 className="text-base font-semibold">发布设置</h2><p className="mt-2 text-sm text-foreground">{value.auto_publish ? '自动发布新纪要' : '手动发布'}</p><p className="mt-1 truncate text-xs text-muted-foreground">{destinationCheck?.path?.join(' / ') || (value.destination_config?.kind === 'wiki' ? '已选知识库' : value.destination_config?.kind === 'folder' ? '已选文件夹' : '个人云文档')}</p></div>
+                <Button variant="ghost" size="sm" aria-label="编辑发布设置" onClick={() => setPublicationEdit(true)} className="text-xs text-muted-foreground">{publicationEdit ? '已展开' : '编辑'}</Button>
               </div>
-              <div hidden={!publicationEdit} className="mt-5 border-l-2 pl-4">
+              <div hidden={!publicationEdit} className="mt-4">
               <Field orientation="horizontal" className="px-0 py-3">
                   <FieldContent>
                     <FieldLabel htmlFor="feishu-auto">自动发布并通知</FieldLabel>
@@ -632,15 +671,14 @@ export function FeishuSettings() {
               )}
               </div>
             </section>
-                <Button size="sm" variant="outline" onClick={() => setPublicationEdit(false)}>完成发布设置</Button>
               </div>
             </section>
-            <section aria-label="发送偏好" className="min-w-0 border-b pb-5">
+            <section aria-label="发送偏好" className="min-w-0 rounded-xl border bg-card p-5 shadow-sm">
               <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0"><h2 className="text-base font-medium">通知对象</h2><p className="mt-2 text-sm text-muted-foreground">{[value.notify_self ? '我本人' : '', value.notify_participants ? '已确认的参会人' : '', value.groups.length ? `${value.groups.length} 个群` : '', value.contacts?.length ? `${value.contacts.length} 位其他联系人` : ''].filter(Boolean).join('、') || '不发送通知'}</p></div>
-                <Button variant="ghost" size="sm" aria-label="编辑通知对象" onClick={() => setNotificationEdit(true)}>编辑<ChevronRight aria-hidden="true" /></Button>
+                <div className="min-w-0"><h2 className="text-base font-semibold">通知对象</h2><p className="mt-2 text-sm text-muted-foreground">{[value.notify_self ? '我本人' : '', value.notify_participants ? '已确认的参会人' : '', value.groups.length ? `${value.groups.length} 个群` : '', value.contacts?.length ? `${value.contacts.length} 位其他联系人` : ''].filter(Boolean).join('、') || '不发送通知'}</p></div>
+                <Button variant="ghost" size="sm" aria-label="编辑通知对象" onClick={() => setNotificationEdit(true)} className="text-xs text-muted-foreground">{notificationEdit ? '已展开' : '编辑'}</Button>
               </div>
-              <div hidden={!notificationEdit} className="mt-5 border-l-2 pl-4">
+              <div hidden={!notificationEdit} className="mt-4">
               <p className="border-t pt-4 pb-2 text-sm font-medium">通知对象 <span className="ml-2 font-normal text-muted-foreground">{value.auto_publish ? "发布后通知" : "用于手动发布，也可提前设置"}</span></p>
               <FieldGroup>
                 <FieldSet className="gap-0" disabled={busy || !value.connected || value.expired}>
@@ -708,7 +746,6 @@ export function FeishuSettings() {
                 <p className="text-xs text-muted-foreground">通知对象将获得文档阅读权限。</p>
                 <Button variant="link" size="sm" onClick={() => setHelpOpen(true)}>发送说明</Button>
               </div>
-                <Button size="sm" variant="outline" onClick={() => setNotificationEdit(false)}>完成通知设置</Button>
               </div>
             </section>
           </section>
@@ -744,24 +781,31 @@ export function FeishuSettings() {
           </div></>}
           </div>
           {connectionBlocked && <FeishuApplicationSetup key={JSON.stringify([owner, identityVisit, "application"])} onChanged={() => void load()} />}
+          {!connectionBlocked && value.connected && !value.expired && !verificationUnavailable && (
+            <section className="flex items-center justify-between gap-4 rounded-xl border bg-card px-5 py-4 shadow-sm">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-foreground">飞书发布记录</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">查看已发布会议纪要与笔记的文档创建和通知状态。</p>
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/tasks?tab=feishu" state={{ returnTo: '/settings/feishu' }}>查看记录<ChevronRight aria-hidden="true" /></Link>
+              </Button>
+            </section>
+          )}
           {!connectionBlocked && <section className="pt-1">
             <Button variant="ghost" className="px-0" aria-expanded={advancedOpen} aria-controls="feishu-advanced" onClick={() => setAdvancedOpen(open => !open)}>高级设置<ChevronRight aria-hidden="true" className={advancedOpen ? 'rotate-90' : ''} /></Button>
 
-            {advancedOpen && <div id="feishu-advanced" className="mt-5 flex flex-col gap-5">
+            {advancedOpen && <div id="feishu-advanced" className="mt-3 flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm">
               <FieldSet disabled={busy || !value.connected || value.expired}>
-                <Field orientation="horizontal" className="border-t px-0 py-3">
+                <Field orientation="horizontal" className="px-0 py-1">
                   <FieldContent>
                     <FieldLabel htmlFor="feishu-group-versions">按会议归组历史版本</FieldLabel>
                     <FieldDescription>{value.destination_config?.kind === "wiki" ? "同一会议的纪要集中存放，保留每份历史版本。" : "选择知识库节点后可开启归组。"}</FieldDescription>
                   </FieldContent>
                   <Checkbox id="feishu-group-versions" checked={value.group_meeting_versions === true} disabled={value.destination_config?.kind !== "wiki" || (!canEnableAutomatic && !value.group_meeting_versions)} onCheckedChange={checked => change({ group_meeting_versions: checked === true })} />
                 </Field>
-
               </FieldSet>
               {!cliMode && <FeishuApplicationSetup key={JSON.stringify([owner, identityVisit, "application"])} onChanged={() => void load()} />}
-              {value.connected && !value.expired && !verificationUnavailable
-                ? <FeishuObjectHotwords key={JSON.stringify([owner, identityVisit, "hotwords"])} connectionKey={statusRequest.current} connectionCurrent={() => displayedStatus === statusRequest.current && isCurrentOwner()} />
-                : <p className="text-sm text-muted-foreground">连接飞书后可设置对象热词。</p>}
             </div>}
           </section>}
         </>

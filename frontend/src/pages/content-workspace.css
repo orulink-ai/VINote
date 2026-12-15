@@ -1,27 +1,63 @@
-/* Scoped to the meeting index and saved-note reader; global tokens stay intact. */
-.meeting-workspace .meeting-source-row { padding: 1rem .75rem; align-items: center; }
-.meeting-workspace .meeting-source-row > span:first-child { background: transparent; }
-.meeting-workspace .meeting-source-row > span:nth-child(2) > span:first-child { font-size: 15px; line-height: 1.5; }
-.meeting-workspace .meeting-source-contents { margin-left: 3.75rem; padding: 0 .75rem 1rem 0; }
-.meeting-workspace .meeting-source-contents > div { gap: 1.25rem; }
-.meeting-workspace .meeting-version-list { gap: 0; }
-.meeting-workspace .meeting-version-list > li { padding: .5rem 0; border-bottom: 1px solid hsl(var(--border) / .55); }
-.meeting-workspace .meeting-version-list > li:last-child { border-bottom: 0; }
-.meeting-workspace .meeting-version-row { padding: .5rem .625rem; border-radius: .375rem; box-shadow: none; }
+/* Concentric equidistant radii (20px card -> 12px inner -> 8px pill) & warm-stone tactile elevation. */
+.meeting-workspace .meeting-source-row {
+  padding: 1rem 1.25rem;
+  align-items: center;
+  border-radius: 1.25rem;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.meeting-workspace .meeting-source-row:hover {
+  background: hsl(var(--surface-hover));
+}
+.meeting-workspace .meeting-source-row > span:first-child {
+  background: hsl(var(--accent));
+  color: hsl(var(--primary));
+  border-radius: 0.75rem;
+}
+.meeting-workspace .meeting-source-row > span:nth-child(2) > span:first-child {
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.meeting-workspace .meeting-source-contents { margin-left: 0; }
+.meeting-workspace .meeting-source-contents[open] {
+  padding: 1rem 1.25rem 1.25rem;
+  border-top: 1px solid hsl(var(--border) / .7);
+  background: hsl(var(--background) / .55);
+  border-bottom-left-radius: 1.25rem;
+  border-bottom-right-radius: 1.25rem;
+}
+.meeting-workspace .meeting-source-contents > div { gap: 1rem; }
+.meeting-workspace .meeting-version-list { gap: .5rem; }
+.meeting-workspace .meeting-version-list > li {
+  padding: .75rem .875rem;
+  border: 1px solid hsl(var(--border) / .8);
+  border-radius: .75rem;
+  background: hsl(var(--card));
+  box-shadow: 0 1px 2px rgba(23, 22, 19, 0.03);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.meeting-workspace .meeting-version-list > li:hover {
+  border-color: hsl(var(--primary) / .35);
+  background: hsl(var(--card));
+  box-shadow: 0 4px 12px -4px rgba(23, 22, 19, 0.08);
+}
+.meeting-workspace .meeting-version-row { padding: .25rem; border-radius: .5rem; box-shadow: none; }
+.meeting-workspace .meeting-version-row:hover { background: transparent; }
 .meeting-workspace .meeting-version-row > span { width: 100%; }
-.meeting-workspace .meeting-version-row > span > span:first-child { font-size: .875rem; font-weight: 500; }
-.meeting-workspace .meeting-version-row + div { padding-inline: .625rem; }
+.meeting-workspace .meeting-version-row > span > span:first-child { font-size: .875rem; font-weight: 600; color: hsl(var(--foreground)); }
+.meeting-workspace .meeting-version-row + div { padding-inline: .25rem; padding-top: .5rem; margin-top: .5rem; border-top: 1px dashed hsl(var(--border) / .7); }
 .note-reading-workspace .note-reading-header { padding-top: 1.5rem; }
 .note-reading-workspace .note-reading-actions { border: 0; border-radius: 0; background: transparent; }
 .note-reading-workspace .note-reading-actions > summary { width: fit-content; padding-left: 0; color: hsl(var(--muted-foreground)); font-size: .75rem; }
 .note-reading-workspace .note-reading-actions > summary:hover { color: hsl(var(--foreground)); }
-.note-reading-workspace .note-reading-actions-body { background: hsl(var(--muted) / .2); border-bottom: 1px solid hsl(var(--border)); }
-.note-reading-workspace .note-reading-prose { max-width: 52rem; padding-top: 2rem; padding-bottom: 4rem; font-size: 15px; line-height: 1.85; }
-.note-reading-workspace .note-reading-prose h2 { margin-top: 2em; margin-bottom: .8em; font-size: 1.25rem; line-height: 1.5; font-weight: 600; }
-.note-reading-workspace .note-reading-prose h3 { margin-top: 1.6em; font-size: 1.0625rem; font-weight: 600; }
-.note-reading-workspace .note-reading-prose p { margin-block: .9em; }
+.note-reading-workspace .note-reading-actions-body { background: hsl(var(--background) / .7); border-bottom: 1px solid hsl(var(--border)); }
+.note-reading-workspace .note-reading-prose { max-width: 50rem; padding-top: 2rem; padding-bottom: 4.5rem; font-size: 15px; line-height: 1.85; }
+.note-reading-workspace .note-reading-prose h2 { margin-top: 2em; margin-bottom: .75em; font-size: 1.25rem; line-height: 1.45; font-weight: 600; letter-spacing: -0.015em; }
+.note-reading-workspace .note-reading-prose h3 { margin-top: 1.5em; font-size: 1.0625rem; font-weight: 600; }
+.note-reading-workspace .note-reading-prose p { margin-block: .85em; }
 @media (hover: hover) and (pointer: fine) {
-  .meeting-workspace .meeting-version-actions { opacity: 0; }
+  .meeting-workspace .meeting-version-actions { opacity: 0; transition: opacity 150ms ease; }
   .meeting-workspace .meeting-version-list > li:hover .meeting-version-actions,
   .meeting-workspace .meeting-version-list > li:focus-within .meeting-version-actions { opacity: 1; }
 }

@@ -124,3 +124,16 @@ def register_verify(payload: LoginCode, response: Response, request: Request):
     set_auth_cookie(response, token)
     response.headers["Cache-Control"] = "no-store"
     return AuthResponse(**user.model_dump(), access_token=token)
+
+
+@router.get("/auth/device-sessions")
+def get_device_sessions(user: UserResponse = Depends(get_current_user)):
+    return {"sessions": CloudAccountService().list_device_sessions(user.id)}
+
+
+@router.delete("/auth/device-sessions/{session_id}")
+def delete_device_session(session_id: str, user: UserResponse = Depends(get_current_user)):
+    ok = CloudAccountService().revoke_device_session(user.id, session_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="设备会话不存在或已下线")
+    return {"revoked": True, "sessionId": session_id}

@@ -22,7 +22,7 @@ export type DestinationCheck = FeishuDestination & {
 };
 export type FeishuStatus = {
   connection_binding_hash?: string;
-  transport?: 'cli' | 'http';
+  transport?: 'cli' | 'http' | 'oauth';
   automatic_delivery_protocol?: number;
   automatic_delivery?: { policy_id: string | null; enabled: boolean };
   device_auto_enabled?: boolean;
