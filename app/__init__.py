@@ -16,7 +16,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="VINote",
         description="Video-to-markdown note generation API.",
-        version="0.3.12",
+        version="0.3.13",
     )
 
     app.add_middleware(
